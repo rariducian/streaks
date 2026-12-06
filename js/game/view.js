@@ -27,8 +27,8 @@ function statParts(g, stat) {
   const plan = statBulkPlan(g, stat, buyMode), n = plan.count || 1, cost = plan.cost;
   const off = max || plan.count <= 0 || g.sweat < cost;
   const ms = stat !== 'spd' ? nextMilestone(lv) : null;
-  const msHtml = ms ? `<span class="tw-ms" title="Every ${CONFIG.milestoneEvery} levels multiplies ${STAT_NAME[stat]} by ${ms.mult}×">${ms.away} to ×${ms.mult}</span>` : '';
-  return { cost, off, main: `<div class="tw-nm">${STAT_NAME[stat]} <span class="tw-lv">Lv ${lv}</span>${msHtml}</div><div class="tw-sub tnum">${statVal(g, stat, lv)}${max ? ' (max base)' : ` &rarr; ${statVal(g, stat, lv + n)}`}</div>`,
+  const msHint = ms && ms.away <= 3 ? ` &middot; ${ms.away} to &times;${ms.mult}` : '';
+  return { cost, off, main: `<div class="tw-nm">${STAT_NAME[stat]} <span class="tw-lv">Lv ${lv}${msHint}</span></div><div class="tw-sub tnum">${statVal(g, stat, lv)}${max ? ' (max base)' : ` &rarr; ${statVal(g, stat, lv + n)}`}</div>`,
     label: max ? `${STAT_NAME[stat]} is at max level` : `Upgrade ${STAT_NAME[stat]}${n > 1 ? ` by ${n}` : ''} to level ${lv + n} for ${cost} Sweat`, txt: btnTxt(max, 'sweat', cost, buyMode === 1 ? 1 : plan.count) };
 }
 function statRow(g, stat) {
@@ -316,9 +316,7 @@ export function telemetryHtml(g) {
   const dpsTxt = cf.dps > 0 ? (cf.dps < 100 ? cf.dps.toFixed(1) : fmt(cf.dps)) : '0';
   const ttkTxt = isFinite(cf.t) ? `${cf.t.toFixed(1)}s` : '—';
   const cls = cf.status === 'win' ? 'ok' : cf.status === 'door' ? 'wait' : 'warn';
-  return `<div class="tw-tele-item"><span class="tw-tele-k">DPS</span><b class="tnum">${dpsTxt}</b></div>
-    <div class="tw-tele-item"><span class="tw-tele-k">${cf.enemy.boss ? 'TTK / Timer' : 'TTK'}</span><b class="tnum">${ttkTxt}${cf.enemy.boss ? ` / ${Math.round(cf.timer)}s` : ''}</b></div>
-    <div class="tw-tele-hint ${cls}">${esc(cf.hint)}</div>`;
+  return `<span class="tnum">DPS ${dpsTxt} &middot; ${cf.enemy.boss ? `TTK ${ttkTxt}/${Math.round(cf.timer)}s` : `TTK ${ttkTxt}`}</span><span class="tw-tele-hint ${cls}">${esc(cf.hint)}</span>`;
 }
 function fastSynHtml(state, g) {
   const run = runningFast(state); if (!run) return '';
@@ -341,10 +339,9 @@ export function viewTower(state) {
     <p class="tw-trait" id="tw-trait">${esc(traitLine(g.floor))}</p><div class="tw-tele" id="tw-tele">${telemetryHtml(g)}</div><p class="tw-wait" id="tw-wait" ${atDoor(g) ? '' : 'hidden'}>${WAIT_TXT}</p>
     <div id="tw-away">${awayHtml(g.away)}</div>
     <div class="tw-curs">${cur('&#9889;', 'Sweat', 'sweat', g.sweat)}${cur('&#9670;', 'Focus', 'focus', g.focus)}${cur('&#10022;', 'Souls', 'souls', soulsLeft(g))}</div>
-    ${restedPending(state, todayStr()) ? `<p class="tw-rested" role="status"><span aria-hidden="true">&#9790;</span> Rested: +${Math.round(CONFIG.restedBonus * 100)}% Sweat on your next session</p>` : ''}${fastSynHtml(state, g)}</div>
-  <div class="section"><h2 class="title">Weekly bounty</h2><div class="tw-card" id="tw-bounty">${bountyHtml(state)}</div></div></div>
+    ${restedPending(state, todayStr()) ? `<p class="tw-rested" role="status"><span aria-hidden="true">&#9790;</span> Rested: +${Math.round(CONFIG.restedBonus * 100)}% Sweat on your next session</p>` : ''}${fastSynHtml(state, g)}</div></div>
   <div class="tw-col-side">${subTabs}
-  <div ${pane('hero')}><div class="tw-sec-head"><h2 class="title">Hero</h2>${buyModeBar()}</div><div class="tw-card">${['atk', 'hp', 'spd'].map((s) => statRow(g, s)).join('')}</div>${asc}</div>
+  <div ${pane('hero')}><div class="tw-sec-head"><h2 class="title">Hero</h2>${buyModeBar()}</div><div class="tw-card">${['atk', 'hp', 'spd'].map((s) => statRow(g, s)).join('')}</div><div class="section"><h2 class="title">Weekly bounty</h2><div class="tw-card" id="tw-bounty">${bountyHtml(state)}</div></div>${asc}</div>
   <div ${pane('pets')}><h2 class="title">Pets</h2><div class="tw-card" id="tw-pets" data-sig="${esc(JSON.stringify(g.pets))}">${petsHtml(g)}</div><div class="section"><h2 class="title">Soul tree</h2><div class="tw-card" id="tw-souls">${TALENTS.map((k) => talentRow(g, k)).join('')}${respecRow(g)}</div></div></div>
   <div ${pane('gear')}><h2 class="title">Gear</h2><div class="tw-card" id="tw-gear">${gearHtml(g)}</div></div>
   <div ${pane('focus')}><div class="tw-sec-head"><h2 class="title">Focus upgrades</h2>${buyModeBar()}</div>${capLineHtml(g)}<div class="tw-card" id="tw-focus" data-sig="${focusShown(g).sig}">${focusHtml(g)}</div><p class="small muted tw-note">Spend Focus on the Forge too: tap a gear slot above. Beating a boss for the first time can unlock more upgrades.</p></div>
