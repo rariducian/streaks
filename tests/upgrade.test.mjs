@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultState, startFast, addFastWater, nextFastStage, todayStr } from '../js/logic.js';
+import { defaultState, startFast, addFastWater, nextFastStage, todayStr, weeklySetCounts, WEEKLY_SET_TARGET } from '../js/logic.js';
+import { DAY_WARMUPS } from '../js/data.js';
 import { importJSON, MAX_IMPORT_BYTES } from '../js/store.js';
 import * as G from '../js/game/engine.js';
 import * as V from '../js/game/view.js';
@@ -119,4 +120,13 @@ test('demo: buildDemoState produces valid populated state with active fast and T
   const fakeCtx = { fillStyle: '', fillRect: (...a) => calls.push(a) };
   for (const fl of [1, 15, 25, 34, 45, 55, 65]) drawAtmosphere(fakeCtx, fl, 12345, false);
   assert.ok(calls.length > 50);
+});
+
+test('routines: weeklySetCounts tracks 7-day working sets (L+R pair = 1) and DAY_WARMUPS covers all 3 days', () => {
+  const s = buildDemoState(new Date('2026-12-06T12:00:00Z'));
+  const wk = weeklySetCounts(s, '2026-12-06');
+  assert.equal(WEEKLY_SET_TARGET, 4);
+  assert.equal(Object.keys(wk).length, 8);
+  assert.ok(Object.values(wk).some((x) => x.sets > 0));
+  for (const d of ['upper', 'legs', 'full']) assert.ok(typeof DAY_WARMUPS[d] === 'string' && DAY_WARMUPS[d].length > 20);
 });

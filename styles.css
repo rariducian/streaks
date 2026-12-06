@@ -78,23 +78,10 @@ h2.title .chev{color:var(--muted);font-weight:400;font-size:1.294rem;line-height
 .week .fz i{background:var(--frozen)}
 .week .rs i{background:var(--restday)}
 .week .td i{box-shadow:0 0 0 1.5px var(--card),0 0 0 3px var(--dc)}
-.frz{position:absolute;top:10px;right:10px;background:var(--pill-b);color:var(--blue-text);font-size:0.706rem;font-weight:700;border-radius:99px;padding:2px 7px}
 .track{stroke:var(--track)}
 
-/* poster row card */
-.rowcard{display:flex;gap:14px;align-items:flex-start}
-.poster{position:relative;flex:none;width:84px;height:84px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:1.118rem;letter-spacing:-.02em;box-shadow:0 6px 16px rgba(0,0,0,.14);text-shadow:0 1px 2px rgba(0,0,0,.25)}
-.poster.push,.poster.upper{background:linear-gradient(135deg,#FF9A3C,#EF4036)}
-.poster.legs{background:linear-gradient(135deg,#34C759,#12A39C)}
-.poster.pull,.poster.full{background:linear-gradient(135deg,#A66BFF,#4C45E4)}
-.poster.fast{background:linear-gradient(135deg,#243a6b,#0b1226)}
-.spill{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);white-space:nowrap;font-size:0.647rem;font-weight:700;padding:3px 9px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
-.spill.o{background:var(--pill-o);color:var(--orange-text)}.spill.g{background:var(--pill-g);color:var(--green-text)}.spill.p{background:var(--pill-p);color:var(--purple-text)}
-.rowbody{min-width:0;flex:1}
-.rowbody .meta{font-size:0.765rem;color:var(--muted)}
-.rowbody .rtitle{font-size:1rem;font-weight:650;letter-spacing:-.01em;margin:1px 0 4px}
-.line{display:flex;align-items:center;gap:6px;font-size:0.824rem;color:var(--muted);margin-top:2px}
-.line svg{flex:none}
+/* buttons & posters */
+.poster{position:relative;flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:0.765rem;letter-spacing:-.02em}
 .actions{display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap}
 .btn{background:var(--btn);color:var(--btn-text);border-radius:12px;padding:12px 22px;min-height:44px;font-weight:600;font-size:0.941rem;transition:transform .12s,opacity .15s}
 .btn:active{transform:scale(.97)}
@@ -817,3 +804,20 @@ h2.title{font-family:var(--font);font-size:1.08rem;font-weight:700;letter-spacin
   #sheet-root .sheet,#sheet-root .scrim,#ask-root .asksheet,#ask-root .scrim,#overlay,#toast{animation:none!important;transition:none!important}
   svg circle{transition:none!important}
 }
+
+/* 9. Native iOS 18 switch haptics + weekly volume pill + EMOM pre-flight warm-up */
+.ios-switch{-webkit-appearance:none;appearance:none;position:relative;width:51px;height:31px;border-radius:999px;background:var(--track);cursor:pointer;flex:none;transition:background .2s;margin:0}
+.ios-switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.ios-switch:checked{background:var(--green)}
+.ios-switch:checked::after{transform:translateX(20px)}
+@supports (-webkit-touch-callout:none){
+  .ios-switch{-webkit-appearance:auto;appearance:auto;width:auto;height:auto;background:transparent;accent-color:var(--green)}
+  .ios-switch::after{display:none}
+}
+.wk-pill{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--inner);color:var(--muted);font-size:0.68rem;font-weight:600;margin-right:4px}
+.wk-pill.met{background:var(--pill-g);color:var(--green-text)}
+.prep-box{background:var(--card);border-radius:14px;padding:10px 14px;font-size:0.8rem;color:var(--muted);text-align:left;line-height:1.4;box-shadow:var(--card-shadow);margin-top:6px}
+.ready-list{background:var(--card);border-radius:14px;padding:4px 14px;text-align:left;box-shadow:var(--card-shadow);margin-top:6px}
+.ready-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:0.84rem;font-weight:600}
+.ready-row:last-child{border-bottom:0}
+.tapstart{width:176px;height:176px;margin:10px auto}

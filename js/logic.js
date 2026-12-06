@@ -754,3 +754,17 @@ export function nextFastStage(hours) {
   }
   return null;
 }
+
+// Rolling 7-day working sets per movement pattern (L+R pair = 1 set), benchmarked against Iversen et al. (2021) >= 4 sets/week effective threshold.
+export const WEEKLY_SET_TARGET = 4;
+export function weeklySetCounts(state, today = todayStr()) {
+  const from = addDays(today, -6);
+  const counts = {};
+  for (const ss of state.sessions || []) {
+    if (!ss || !ss.date || ss.date < from || ss.date > today) continue;
+    for (const x of ss.sets || []) {
+      if (x && x.side !== 'R' && x.moveId) counts[x.moveId] = (counts[x.moveId] || 0) + 1;
+    }
+  }
+  return Object.fromEntries(MOVE_LIST.map((m) => [m.id, { sets: counts[m.id] || 0, target: WEEKLY_SET_TARGET, met: (counts[m.id] || 0) >= WEEKLY_SET_TARGET }]));
+}

@@ -11,75 +11,75 @@ const MOVE_LIST = [
   {
     id: 'hpush', name: 'Push-up', unit: 'reps', range: [6, 15],
     levels: [
-      L('Standard push-up', 'Hands under shoulders, body in one straight line.'),
-      L('Deficit push-up (hands on books)', 'Hands on books, lower until your chest passes them.'),
-      L('Diamond push-up', 'Hands close together under your chest, elbows tucked.'),
-      L('Feet-elevated push-up', 'Feet on a chair, keep your hips level.'),
-      L('Archer push-up', 'Lower over one arm while the other arm stays straight.', { range: [6, 12] }),
-      L('Pseudo-planche push-up', 'Hands by your hips, lean forward over them.', { range: [5, 12] }),
-      L('Assisted one-arm push-up', 'One hand under your chest, the other lightly on a book.', { perSide: true, range: [3, 8], rir2: true }),
+      L('Standard push-up', 'Hands under shoulders, straight line. Lower 2s to a full chest stretch, press cleanly.'),
+      L('Deficit push-up (hands on books)', 'Hands on books. Lower 2s until your chest drops past them for a deep stretch, then press.'),
+      L('Diamond push-up', 'Hands close under your chest, elbows tucked. Control the 2s descent to full depth.'),
+      L('Feet-elevated push-up', 'Feet on a chair, hips level. Lower slowly to a full chest stretch, press strong.'),
+      L('Archer push-up', 'Lower 2s over one arm to a deep stretch while the other arm stays straight.', { range: [6, 12] }),
+      L('Pseudo-planche push-up', 'Hands by your hips, lean forward over them. Control the descent, keep shoulders protracted at top.', { range: [5, 12] }),
+      L('Assisted one-arm push-up', 'One hand under your chest, the other lightly on a book. Lower under control.', { perSide: true, range: [3, 8], rir2: true }),
     ],
   },
   {
     id: 'vpush', name: 'Overhead push', unit: 'reps', range: [6, 12],
     levels: [
-      L('KB press 10kg', 'Press the bell straight up. Lower it back to your shoulder.', { perSide: true, range: [6, 12] }),
-      L('Tempo KB press (3s down)', 'Press up fast, lower for a slow count of three.', { perSide: true, range: [4, 8] }),
-      L('Pike push-up', 'Hips high, lower the top of your head to the floor.', { range: [6, 12] }),
-      L('Elevated pike push-up', 'Feet on a chair, hips high, head to the floor.', { range: [5, 10] }),
-      L('Wall handstand negatives', 'Kick up to the wall, lower slowly for five seconds.', { range: [2, 5], rir2: true }),
+      L('KB press 10kg', 'Press straight up to full overhead lockout, ribs down. Lower 2s back to the rack.', { perSide: true, range: [6, 12] }),
+      L('Tempo KB press (3s down)', 'Press up fast, lower for a slow count of three back to your shoulder.', { perSide: true, range: [4, 8] }),
+      L('Pike push-up', 'Hips high, lower the top of your head forward of your hands for a deep shoulder stretch.', { range: [6, 12] }),
+      L('Elevated pike push-up', 'Feet on a chair, hips high, lower under control to full overhead depth.', { range: [5, 10] }),
+      L('Wall handstand negatives', 'Kick up to the wall, lower slowly for five seconds with elbows tracking in.', { range: [2, 5], rir2: true }),
     ],
   },
   {
     id: 'squat', name: 'Squat', unit: 'reps', range: [8, 15],
     levels: [
-      L('Goblet squat', 'Hold the bell at your chest. Sit between your knees.', { range: [8, 15] }),
-      L('Tempo goblet squat (3s down, 1s pause)', 'Lower for three, pause one at the bottom, then stand.', { range: [4, 8] }),
-      L('Split squat holding KB', 'Back knee drops straight down.', { perSide: true, range: [8, 15] }),
-      L('Front-foot-elevated split squat', 'Front foot on a book, lower with control.', { perSide: true, range: [8, 15] }),
-      L('Skater squat', 'Back foot behind you, tap the knee down softly.', { perSide: true, range: [5, 10] }),
-      L('Pistol squat to box', 'Sit back to a box on one leg, then stand.', { perSide: true, range: [3, 8], rir2: true }),
+      L('Goblet squat', 'Hold the bell at your chest. Sit deep between your knees (full stretch), drive up tall.', { range: [8, 15] }),
+      L('Tempo goblet squat (3s down, 1s pause)', 'Lower for three to full depth, pause one in the stretch, then stand.', { range: [4, 8] }),
+      L('Split squat holding KB', 'Back knee drops straight down, front knee tracks over toes for a deep quad stretch.', { perSide: true, range: [8, 15] }),
+      L('Front-foot-elevated split squat', 'Front foot on a book, sink deep into the bottom stretch with control.', { perSide: true, range: [8, 15] }),
+      L('Skater squat', 'Back foot behind you, lower 2s and tap the knee softly without bouncing.', { perSide: true, range: [5, 10] }),
+      L('Pistol squat to box', 'Control the 2s descent to a box on one leg, stand without rocking.', { perSide: true, range: [3, 8], rir2: true }),
     ],
   },
   {
     id: 'hinge', name: 'Hinge', unit: 'reps', range: [8, 15],
     levels: [
-      L('Single-leg hip thrust (shoulders on couch)', 'Shoulders on the couch edge, one foot flat. Drive through the heel, squeeze at the top.', { perSide: true, range: [8, 15] }),
-      L('Single-leg RDL with KB', 'Hinge on one leg, back flat, bell near the floor.', { perSide: true, range: [8, 12] }),
-      L('Paused single-leg hip thrust (KB on hip, 2s at top)', 'Shoulders on the couch edge, bell on your hip. Hold the top for two seconds.', { perSide: true, range: [6, 12] }),
-      L('Tempo single-leg RDL (3s down)', 'Lower for a slow count of three, then stand tall.', { perSide: true, range: [4, 8] }),
+      L('Single-leg hip thrust (shoulders on couch)', 'Shoulders on the couch edge, one foot flat. Drive through the heel, pause 1s at the top.', { perSide: true, range: [8, 15] }),
+      L('Single-leg RDL with KB', 'Soft knee, hips square. Hinge slowly until you feel a deep hamstring stretch, then drive hips through.', { perSide: true, range: [8, 12] }),
+      L('Paused single-leg hip thrust (KB on hip, 2s at top)', 'Shoulders on the couch edge, bell on your hip. Hold the top squeeze for two seconds.', { perSide: true, range: [6, 12] }),
+      L('Tempo single-leg RDL (3s down)', 'Lower for a slow count of three into a deep hamstring stretch, then stand tall.', { perSide: true, range: [4, 8] }),
     ],
   },
   {
     id: 'hamcurl', name: 'Hamstring curl', unit: 'reps', range: [8, 15],
     levels: [
-      L('Towel leg curl (both legs)', 'On your back, heels on a towel on a smooth floor. Hips up, pull your heels in, slide out slowly.', { range: [8, 15] }),
-      L('Towel leg curl, slow return (3s out)', 'Same set-up. Pull your heels in fast, slide out for a slow count of three.', { range: [5, 10] }),
-      L('Single-leg towel curl', 'One heel on the towel, the other leg up. Hips up, pull in, slide out slowly.', { perSide: true, range: [5, 10] }),
-      L('Nordic negatives, short range (feet under the couch)', 'Kneel on a cushion, feet hooked under the couch. Lower slowly as far as you control, catch yourself with your hands.', { range: [3, 6], rir2: true }),
-      L('Nordic negatives, full range', 'Kneel on a cushion, feet hooked under the couch. Lower slowly all the way, catch yourself with your hands.', { range: [3, 6], rir2: true }),
+      L('Towel leg curl (both legs)', 'On your back, heels on a towel. Keep hips high, pull heels in, slide out 2-3s under tension.', { range: [8, 15] }),
+      L('Towel leg curl, slow return (3s out)', 'Hips high. Pull heels in fast, slide out for a slow count of three to full extension.', { range: [5, 10] }),
+      L('Single-leg towel curl', 'One heel on the towel, other leg up. Keep hips high, pull in, slide out slowly.', { perSide: true, range: [5, 10] }),
+      L('Nordic negatives, short range (feet under the couch)', 'Kneel on a cushion, feet hooked under the couch. Lower slowly with hips straight, catch with hands.', { range: [3, 6], rir2: true }),
+      L('Nordic negatives, full range', 'Kneel on a cushion, feet hooked under the couch. Lower slowly all the way, catch with hands.', { range: [3, 6], rir2: true }),
     ],
   },
   {
     id: 'calf', name: 'Calf raise', unit: 'reps', range: [10, 20],
     levels: [
-      L('Calf raise off a book (both legs, 2s stretch)', `Balls of your feet on a book, heels down for a 2-second stretch, then rise high. ${TOE_RULE}`, { range: [12, 20] }),
-      L('Single-leg calf raise off a book', `One foot on the book, heel down for a stretch, then rise high. ${TOE_RULE}`, { perSide: true, range: [8, 15] }),
-      L('Slow single-leg calf raise (3s down, 2s stretch)', `Rise high, lower for three seconds, then hold the stretch for two. ${TOE_RULE}`, { perSide: true, range: [5, 8] }),
-      L('Single-leg calf raise holding KB', `Hold the bell in the hand on the same side as your working foot, then rise high. ${TOE_RULE}`, { perSide: true, range: [8, 15] }),
+      L('Calf raise off a book (both legs, 2s stretch)', `Balls of your feet on a book, heels down for a 2-second bottom stretch, then rise high. ${TOE_RULE}`, { range: [12, 20] }),
+      L('Single-leg calf raise off a book', `One foot on the book, pause 2s in the deep bottom stretch, then rise high. ${TOE_RULE}`, { perSide: true, range: [8, 15] }),
+      L('Slow single-leg calf raise (3s down, 2s stretch)', `Rise high, lower for three seconds, then hold the deep bottom stretch for two. ${TOE_RULE}`, { perSide: true, range: [5, 8] }),
+      L('Single-leg calf raise holding KB', `Hold the bell on the working side, pause 2s in the bottom stretch, then rise high. ${TOE_RULE}`, { perSide: true, range: [8, 15] }),
     ],
   },
   {
     id: 'row', name: 'Row', unit: 'reps', range: [8, 15],
     levels: [
-      L('Towel door row', 'Loop a towel around both handles of a solid, open door. Lean back, pull your chest to the door.', { range: [8, 15] }),
-      L('Inverted row under a table, knees bent', `Lie under a sturdy table, grip the edge. Body straight from knees to head, pull your chest up. ${TABLE_RULE}`, { range: [8, 15] }),
-      L('Inverted row, legs straight', `Same as the bent-knee row, but with straight legs and heels on the floor. ${TABLE_RULE}`, { range: [6, 12] }),
-      L('Paused inverted row (2s at top)', `Pull your chest to the table edge and hold the top for two seconds. ${TABLE_RULE}`, { range: [5, 10] }),
-      L('Feet-elevated inverted row', `Feet on a chair, body straight, pull your chest to the table edge. ${TABLE_RULE}`, { range: [6, 12] }),
-      L('Negative pull-up (5s down)', 'Jump or step to the top, lower for five seconds.', { requiresBar: true, range: [2, 5] }),
-      L('Chin-up', 'Palms facing you, pull your chin over the bar.', { requiresBar: true, range: [3, 8] }),
-      L('Pull-up', 'Palms facing away, pull your chin over the bar.', { requiresBar: true, range: [3, 8] }),
+      L('Towel door row', 'Loop a towel around both handles of a solid, open door. Let shoulders protract at bottom, pull chest to door and pause 1s.', { range: [8, 15] }),
+      L('Inverted row under a table, knees bent', `Lie under a sturdy table, grip the edge. Full arm stretch at bottom, pull chest up and squeeze shoulder blades. ${TABLE_RULE}`, { range: [8, 15] }),
+      L('Inverted row, legs straight', `Straight legs, heels on floor. Full stretch at bottom, pull chest to table and hold 1s. ${TABLE_RULE}`, { range: [6, 12] }),
+      L('Paused inverted row (2s at top)', `Pull your chest to the table edge, hold the top squeeze for two seconds, lower 2s. ${TABLE_RULE}`, { range: [5, 10] }),
+      L('Feet-elevated inverted row', `Feet on a chair, body straight. Full bottom stretch, pull chest to the table edge. ${TABLE_RULE}`, { range: [6, 12] }),
+      L('Negative pull-up (5s down)', 'Jump or step to the top, lower smoothly for five seconds to a full dead hang.', { requiresBar: true, range: [2, 5] }),
+      L('Chin-up', 'Palms facing you, start from a full hang, pull chin over bar, lower 2s.', { requiresBar: true, range: [3, 8] }),
+      L('Pull-up', 'Palms facing away, start from a full hang, pull chin over bar, lower 2s.', { requiresBar: true, range: [3, 8] }),
     ],
   },
   {
@@ -127,6 +127,13 @@ export const DAYS = [
 // Names for every day id ever stored, so old sessions (push, legs, pull) still display.
 export const DAY_NAMES = { upper: 'Upper', legs: 'Legs', full: 'Full body', push: 'Push', pull: 'Pull + core' };
 export const dayName = (id) => DAY_NAMES[id] || 'Session';
+
+// Optional 60-second movement prep before starting an EMOM (reduces cold-start strain and boosts first-set force).
+export const DAY_WARMUPS = {
+  upper: '60s prep: 10 arm circles, 6 slow scap push-ups, 6 light shoulder presses or rows.',
+  legs: '60s prep: 8 bodyweight squats, 6 hip hinges, 6 gentle ankle rocks each side.',
+  full: '60s prep: 8 bodyweight squats, 6 arm circles, 5 slow push-ups, 5 hip hinges.',
+};
 
 export const WORK_SEC_CHOICES = [30, 40, 45];
 export const DEFAULT_WORK_SEC = 40;
