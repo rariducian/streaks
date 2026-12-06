@@ -1,26 +1,26 @@
 :root{
-  --bg:#F5F6F8; --card:#FFFFFF; --text:#111318; --muted:#5F6470; --line:#E7E9EE; --border:rgba(17,19,24,.08);
-  --surface:#FFFFFF; --pill-shadow:0 8px 24px rgba(17,19,24,.08),0 0 0 1px rgba(17,19,24,.07);
-  --card-shadow:0 1px 2px rgba(17,19,24,.03),0 0 0 1px var(--border);
-  --inner:#EEF0F4; --btn:#111318; --btn-text:#FFFFFF; --cell:#EAEDF2; --track:#E2E5EC;
-  --green:#229954; --purple:#4F7CAC; --orange:#D95D39; --frozen:#7EB8F0; --amber:#D99B26; --restday:#C9A652;
-  /* text-safe variants (>=4.5:1 on their backgrounds); bright tokens above are for fills only */
-  --green-text:#18733D; --purple-text:#2E5E91; --orange-text:#B54322; --red-text:#C9242B; --blue-text:#165EB8;
-  --pill-o:#FBECE7; --pill-g:#E6F5EC; --pill-p:#E8F0F8; --pill-b:#E5F0FC; --rest:#E6EFF9; --work:#B54322;
-  --tab-bg:rgba(255,255,255,.88); --overlay:rgba(11,13,18,.48);
+  --bg:#F9F9F6; --card:#F9F9F6; --text:#141413; --muted:#6E6E68; --line:#DCDCD6; --border:#DCDCD6;
+  --surface:#F9F9F6; --pill-shadow:none;
+  --card-shadow:none;
+  --inner:#EFEFE9; --btn:#141413; --btn-text:#F9F9F6; --cell:#EAEAE3; --track:#E2E2DA;
+  --green:#267347; --purple:#3B6285; --orange:#B54A28; --frozen:#7BA9D1; --amber:#B8862B; --restday:#B59C5A;
+  /* text-safe variants (>=4.5:1 on their backgrounds) */
+  --green-text:#1F613B; --purple-text:#2F5273; --orange-text:#9E3E1F; --red-text:#B52424; --blue-text:#22558C;
+  --pill-o:#F2EAE5; --pill-g:#E7EFEA; --pill-p:#E8EEF3; --pill-b:#E6EEF5; --rest:#EAEFF4; --work:#A83B1D;
+  --tab-bg:rgba(249,249,246,.94); --overlay:rgba(20,20,19,.45);
   --font:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#0D0F12; --card:#15181E; --text:#F2F4F8; --muted:#8B92A0; --line:#222630; --border:rgba(255,255,255,.075);
-    --surface:#181C23; --pill-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.06);
-    --card-shadow:0 0 0 1px var(--border);
-    --inner:#1E222B; --btn:#F2F4F8; --btn-text:#0D0F12; --cell:#1B1F27; --track:#232833;
-    --tab-bg:rgba(21,24,30,.86); --overlay:rgba(0,0,0,.68);
-    --green-text:#4AD47A; --purple-text:#7BB2E8; --orange-text:#F28B6B; --red-text:#FF6B62; --blue-text:#6BB2FF;
-    --restday:#9C7E32;
-    --pill-o:rgba(242,139,107,.14); --pill-g:rgba(74,212,122,.14); --pill-p:rgba(123,178,232,.14); --pill-b:rgba(107,178,255,.14); --rest:#0D1A2B; --work:#A33118;
+    --bg:#111110; --card:#111110; --text:#F2F2EE; --muted:#8E8E87; --line:#2B2B28; --border:#2B2B28;
+    --surface:#161614; --pill-shadow:none;
+    --card-shadow:none;
+    --inner:#1C1C1A; --btn:#F2F2EE; --btn-text:#111110; --cell:#1C1C1A; --track:#262623;
+    --tab-bg:rgba(17,17,16,.94); --overlay:rgba(0,0,0,.68);
+    --green-text:#5CC486; --purple-text:#89B4DC; --orange-text:#E58A6C; --red-text:#E86F6A; --blue-text:#7BB0E6;
+    --restday:#998245;
+    --pill-o:rgba(229,138,108,.12); --pill-g:rgba(92,196,134,.12); --pill-p:rgba(137,180,220,.12); --pill-b:rgba(123,176,230,.12); --rest:#141A21; --work:#8F3118;
   }
 }
 /* Dynamic Type: 16px fallback first; Apple browsers then take the user's text size. 1rem = 17px body. */
@@ -837,3 +837,77 @@ h2.title{font-family:var(--font);font-size:1.08rem;font-weight:700;letter-spacin
 .ring-frz{position:absolute;top:10px;right:10px;font-size:0.7rem;font-weight:600;color:var(--muted)}
 .tw-tele{background:transparent;box-shadow:none;padding:4px 4px 0;justify-content:space-between;gap:6px 12px}
 .lvl .tg .chev{color:var(--muted);font-size:1.1rem;margin-left:2px}
+
+/* ---------- 11. QED Swiss-Paper Architectural Aesthetic ---------- */
+/* Sharp geometric square brand mark matching QED */
+.qed-mark{width:15px;height:15px;border:3.5px solid var(--text);border-radius:2px;display:inline-block;flex:none}
+.wordmark{font-size:1.1rem;font-weight:700;letter-spacing:-.02em}
+#header{border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:16px}
+.pillbar{background:transparent;border-radius:0;padding:0;gap:4px}
+.pillbar button{border-radius:4px}
+
+/* Flat warm-paper surface: zero floating card boxes, dashed architectural dividers */
+.hero,.fast-hero,.ringcard,.note,.fastchip,.tw-card,.tw-cur,.heat,.recap,.reps,.tcard,.stat,.chart,.card-list,.clean-det,.tw-how-det,.keychip,.bountyline,.ms-card{
+  background:transparent;border-radius:0;box-shadow:none;
+}
+.hero,.fast-hero{padding:6px 0 18px;border-bottom:1px dashed var(--line)}
+.hero-title{font-size:2.1rem;font-weight:400;letter-spacing:-.035em;line-height:1.08}
+h2.title{font-size:1.25rem;font-weight:400;letter-spacing:-.025em;color:var(--text)}
+.big .num,.mid .elapsed,.stat b,.tw-cur b{font-family:var(--font);font-weight:400;letter-spacing:-.04em}
+.big .num{font-size:2.4rem}
+.mid .elapsed{font-size:clamp(2rem,8vw,2.6rem)}
+
+/* Dashed row & section lines */
+.ex-list{border-top:1px dashed var(--line);margin-top:16px}
+.ex-row,.tw-row,.lvl,.ev,.rt-item,.sess-row,.hist button,.ft-step,.sgrow,.field,.menu button,.ready-row{border-bottom:1px dashed var(--line)}
+.rings{gap:0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.ringcard{padding:18px 10px}
+.ringcard:first-child{border-right:1px dashed var(--line)}
+.tw-curs{gap:0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.tw-cur{padding:12px 6px}
+.tw-cur+.tw-cur{border-left:1px dashed var(--line)}
+.stats{gap:0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.stat{padding:12px 6px}
+.stat+.stat{border-left:1px dashed var(--line)}
+.card-list,.tw-card,.reps,.heat,.chart,.recap,.note{padding:4px 0}
+.note{padding:14px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.keychip,.bountyline,.fastchip{padding:13px 2px;border-bottom:1px dashed var(--line)}
+.clean-det,.tw-how-det{border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.clean-det summary,.tw-how-det summary{padding:13px 2px}
+.clean-det .det-body,.tw-how-det .tw-how{border-top:1px dashed var(--line);padding:8px 0 14px}
+.tcard,.ms-card{padding:12px;border:1px dashed var(--line);border-radius:4px}
+.fast-hero .cell{background:transparent;border:1px dashed var(--line);border-radius:4px}
+
+/* Sharp 4px monochrome buttons & plain arrow links */
+.btn,.hero-acts .btn.primary,.hero-acts .btn.sec,.hero-acts .btn.soft,.chip,.rest-pill,.tw-bulk,.tw-bulk button,.tw-subtabs,.tw-subtabs button,.fit-subtabs,.fit-subtabs button,.seg,.seg button,.qrep,.samebtn,.inv-tile,.tw-battle,.donebar,.prep-box,.ready-list{
+  border-radius:4px;
+}
+.hero-acts{flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:18px}
+.hero-acts .btn.primary,.hero-acts .btn.sec{width:auto;min-width:148px;padding:0 22px;height:44px;font-weight:500}
+.hero-acts .btn.soft{width:auto;padding:0 6px;height:44px;background:transparent;color:var(--text);font-weight:500}
+.btn{font-weight:500}
+.btn.soft,.btn.sec{background:var(--inner);color:var(--text)}
+.tw-subtabs,.fit-subtabs,.seg,.tw-bulk{background:transparent;border:1px dashed var(--line);padding:3px}
+.tw-subtabs button.on,.fit-subtabs button.on,.seg button.on,.tw-bulk button.on{background:var(--btn);color:var(--btn-text);box-shadow:none}
+.fast-hero .chip:not(.on),.chip{background:transparent;border:1px dashed var(--line);color:var(--text)}
+.fast-hero .chip.on,.chip.on{background:var(--btn);color:var(--btn-text);border-color:var(--btn)}
+.fast-hero .water-pill,.water-pill{background:transparent;border:1px dashed var(--line);border-radius:4px}
+.water-pill .wbtn{border-radius:4px}
+.fastchip .poster.fast{border-radius:4px;background:var(--inner);color:var(--text)}
+.tw-battle{border:1px dashed var(--line);box-shadow:none}
+.tw-badge{border-radius:4px}
+
+/* Flat architectural bottom tab bar (no floating shadow pill) */
+#tabbar{left:0;right:0;bottom:0;transform:none;width:100%;max-width:none;justify-content:center;gap:6px;border-radius:0;padding:6px 12px calc(8px + env(safe-area-inset-bottom));background:var(--tab-bg);border-top:1px dashed var(--line);box-shadow:none}
+#tabbar button{border-radius:4px;min-width:62px;padding:6px 10px}
+#tabbar button.on{background:var(--inner);color:var(--text)}
+#fastpill{border-radius:4px;border:1px dashed var(--line);box-shadow:none;bottom:calc(68px + env(safe-area-inset-bottom))}
+#sheet-root .sheet{border-radius:8px 8px 0 0;border-top:1px dashed var(--line)}
+
+/* Architectural vertical dashed rails on desktop */
+@media (min-width:900px){
+  #app{max-width:1040px;min-height:100dvh;border-left:1px dashed var(--line);border-right:1px dashed var(--line);padding:20px 36px 110px}
+  .bento-2,.tw-layout{gap:0}
+  .bento-main,.tw-col-main{padding-right:32px;border-right:1px dashed var(--line)}
+  .bento-side,.tw-col-side{padding-left:32px}
+}
