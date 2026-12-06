@@ -159,4 +159,96 @@ const OLD = {
   }),
 };
 
-export default { 5: OLD[4], 6: OLD[5], 7: OLD[6] };
+const SRC_INV = [
+  'NSCA, Essentials of Strength Training and Conditioning: inverted (bodyweight) row technique',
+  'ACE Exercise Library: Inverted row and bodyweight suspension row',
+];
+const INV_SAG = { wp: 'sag', mistake: 'Your hips sag toward the floor instead of holding a straight line.', fix: 'Squeeze your glutes and brace your belly so shoulders, hips, and heels move together.', highlight: ['hip_L', 'hip_R', 'spine'] };
+const INV_FLARE = { wp: 'flare', mistake: 'Your elbows flare high to 90° and your shoulders shrug toward your ears.', fix: 'Keep elbows around 45° from your torso and pull shoulder blades down and together.', highlight: ['elbow_L', 'elbow_R', 'shoulder_L', 'shoulder_R'] };
+const DOOR_SHRUG = { wp: 'shrug', mistake: 'Your shoulders shrug up toward your ears as you pull.', fix: 'Slide your shoulder blades down and back first, then pull your chest smoothly to your hands.', highlight: ['shoulder_L', 'shoulder_R', 'neck'] };
+const TABLE_NOTE = 'Test the table first. It must not tip.';
+
+const V2 = {
+  0: mk(7, {
+    tempo: { point: 'chest', axis: 2, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        'Loop a sturdy towel around both handles of a solid, open door. Plant both feet forward and lean back with arms straight.',
+        'Brace your belly so your body stays in one straight line from head to heels.',
+      ],
+      movement: [
+        'Breathe out and pull your chest toward the door edge in 1 second, squeezing your shoulder blades together and pausing 1 second at the top.',
+        'Breathe in and lower smoothly for 2 seconds until your arms are straight and shoulders gently protract.',
+      ],
+      mistakes: [INV_SAG, DOOR_SHRUG],
+      stopIf: ROW_STOP('Step your feet slightly further back from the door to make the lean angle more upright.'),
+    },
+    sources: SRC_INV,
+  }),
+  1: mk(8, {
+    tempo: { point: 'chest', axis: 1, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        `Lie under a sturdy table and grip the edge slightly wider than shoulder-width. ${TABLE_NOTE}`,
+        'Bend your knees with feet flat on the floor and lift your hips into a straight torso line.',
+      ],
+      movement: [
+        'Breathe out and pull your chest up toward the table edge in 1 second, squeezing your shoulder blades together.',
+        'Breathe in and lower smoothly for 2 seconds to a full arm stretch at the bottom without dropping your hips.',
+      ],
+      mistakes: [INV_SAG, INV_FLARE],
+      stopIf: ROW_STOP('Towel door row.'),
+    },
+    sources: SRC_INV,
+  }),
+  2: mk(9, {
+    tempo: { point: 'chest', axis: 1, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        `Lie under a sturdy table and grip the edge slightly wider than shoulder-width. ${TABLE_NOTE}`,
+        'Extend both legs straight with heels planted on the floor and squeeze your glutes to hold a rigid plank.',
+      ],
+      movement: [
+        'Breathe out and pull your chest to the table edge in 1 second, holding the top squeeze for 1 second.',
+        'Breathe in and lower smoothly for 2 seconds to a full bottom stretch while keeping your body straight.',
+      ],
+      mistakes: [INV_SAG, INV_FLARE],
+      stopIf: ROW_STOP('Inverted row under a table, knees bent.'),
+    },
+    sources: SRC_INV,
+  }),
+  3: mk(10, {
+    tempo: { point: 'chest', axis: 1, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        `Lie under a sturdy table with legs straight and heels planted. ${TABLE_NOTE}`,
+        'Brace your core and set your shoulder blades before initiating the pull.',
+      ],
+      movement: [
+        'Breathe out and pull your chest to the table edge in 1 second, then hold the top squeeze for 2 full seconds.',
+        'Breathe in and lower smoothly for 2 seconds to full arm extension without letting your hips sag.',
+      ],
+      mistakes: [INV_SAG, INV_FLARE],
+      stopIf: ROW_STOP('Inverted row, legs straight (1s pause).'),
+    },
+    sources: SRC_INV,
+  }),
+  4: mk(11, {
+    tempo: { point: 'chest', axis: 1, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        `Lie under a sturdy table and place your heels on a stable chair so your body starts nearly horizontal. ${TABLE_NOTE}`,
+        'Grip the table edge firmly, squeeze your glutes, and brace your ribs down.',
+      ],
+      movement: [
+        'Breathe out and pull your chest to the table edge in 1 second, keeping elbows around 45° and pausing 1 second at the top.',
+        'Breathe in and lower smoothly for 2 seconds to a full bottom stretch.',
+      ],
+      mistakes: [INV_SAG, INV_FLARE],
+      stopIf: ROW_STOP('Paused inverted row (feet on floor).'),
+    },
+    sources: SRC_INV,
+  }),
+};
+
+export default { 0: V2[0], 1: V2[1], 2: V2[2], 3: V2[3], 4: V2[4], 5: OLD[4], 6: OLD[5], 7: OLD[6] };
