@@ -400,6 +400,12 @@ export function deleteFast(state, id) {
   return s;
 }
 
+export function deleteSession(state, id) {
+  const s = clone(state);
+  s.sessions = (s.sessions || []).filter((x) => x.id !== id);
+  return s;
+}
+
 export function fastStage(hours) {
   let st = FAST_STAGES[0], i = 0;
   FAST_STAGES.forEach((x, k) => { if (hours >= x.fromH) { st = x; i = k; } });

@@ -30,28 +30,29 @@ html{font:-apple-system-body}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 body{min-height:100dvh;font-size:1rem;line-height:1.35}
 body.lock{overflow:hidden}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[role="button"],#tabbar,#fastpill,.pillbar{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,select,textarea{font:inherit;color:var(--text)}
 svg{display:block}
 [hidden]{display:none!important}
-#app{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(130px + env(safe-area-inset-bottom))}
+#app{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) calc(130px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 body.has-pill #app{padding-bottom:calc(184px + env(safe-area-inset-bottom))}
 .tnum{font-variant-numeric:tabular-nums}
 
 /* header */
-#header{display:flex;align-items:center;justify-content:space-between;height:56px;margin-bottom:6px}
+#header{display:flex;align-items:center;justify-content:space-between;min-height:56px;margin-bottom:6px}
 .brand{display:flex;align-items:center;gap:10px}
-.avatar{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:0.941rem}
-.wordmark{font-size:1.412rem;font-weight:800;letter-spacing:-.04em}
-.pillbar{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:999px;padding:4px;box-shadow:var(--pill-shadow)}
-.pillbar button{width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
-.pillbar button:active{background:var(--inner)}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:0.941rem;box-shadow:var(--card-shadow)}
+.wordmark{font-size:1.32rem;font-weight:800;letter-spacing:-.04em}
+.pillbar{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:999px;padding:3px;box-shadow:var(--pill-shadow)}
+.pillbar button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:background .15s,transform .12s}
+.pillbar button:active{background:var(--inner);transform:scale(.94)}
 .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ic.sm{width:15px;height:15px}
 
 /* sections */
 .section{margin-top:26px}
-.section:first-child{margin-top:8px}
+.bento-main>.section:first-child,.tw-col-main>.section:first-child{margin-top:8px}
 h2.title{font-size:1.176rem;font-weight:700;letter-spacing:-.02em;margin:0 0 12px;display:flex;align-items:center;gap:4px}
 h2.title .titlebtn{display:inline-flex;align-items:center;gap:4px;font:inherit;letter-spacing:inherit;text-align:left}
 h2.title .chev{color:var(--muted);font-weight:400;font-size:1.294rem;line-height:1}
@@ -95,11 +96,12 @@ h2.title .chev{color:var(--muted);font-weight:400;font-size:1.294rem;line-height
 .line{display:flex;align-items:center;gap:6px;font-size:0.824rem;color:var(--muted);margin-top:2px}
 .line svg{flex:none}
 .actions{display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap}
-.btn{background:var(--btn);color:var(--btn-text);border-radius:999px;padding:13px 26px;font-weight:650;font-size:0.941rem;transition:transform .1s}
+.btn{background:var(--btn);color:var(--btn-text);border-radius:12px;padding:12px 22px;min-height:44px;font-weight:600;font-size:0.941rem;transition:transform .12s,opacity .15s}
 .btn:active{transform:scale(.97)}
-.btn.block{width:100%;padding:16px}
+.btn.block{width:100%;padding:13px 20px}
 .btn.soft{background:var(--card);color:var(--text)}
-.btn.sm{padding:9px 16px;font-size:0.824rem}
+.btn.sec{background:var(--inner);color:var(--text)}
+.btn.sm{padding:8px 14px;min-height:40px;font-size:0.824rem}
 .link{color:var(--purple-text);font-weight:600;font-size:0.882rem;padding:8px 4px}
 .link.red,.red-text{color:var(--red-text)}
 
@@ -159,7 +161,7 @@ h2.title .chev{color:var(--muted);font-weight:400;font-size:1.294rem;line-height
 .field{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .field:last-child{border-bottom:0}
 .field label{font-size:0.882rem}
-.field input[type=datetime-local],.field input[type=number],.field select{background:var(--card);border:0;border-radius:10px;padding:8px 10px;font-size:0.882rem;max-width:210px}
+.field input[type=datetime-local],.field input[type=number],.field select{background:var(--card);border:0;border-radius:10px;padding:8px 10px;font-size:max(1rem,16px);max-width:220px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .stat{background:var(--card);border-radius:18px;padding:12px;text-align:center}
 .stat b{display:block;font-size:1.176rem;letter-spacing:-.02em}
@@ -209,12 +211,14 @@ h2.title .chev{color:var(--muted);font-weight:400;font-size:1.294rem;line-height
 .empty{color:var(--muted);font-size:0.824rem;padding:8px 0}
 
 /* sheet */
-#sheet-root .scrim{position:fixed;inset:0;background:var(--overlay);z-index:40;animation:fade .2s}
-#sheet-root .sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;max-height:90dvh;background:var(--bg);border-radius:26px 26px 0 0;z-index:41;display:flex;flex-direction:column;animation:up .25s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+#sheet-root .scrim{position:fixed;inset:0;background:var(--overlay);z-index:40;animation:fade .2s;touch-action:none}
+#sheet-root .sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;max-height:90dvh;background:var(--surface);border-top:1px solid var(--border);border-radius:24px 24px 0 0;z-index:41;display:flex;flex-direction:column;animation:up .25s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.28);will-change:transform}
 .sheet .grab{width:38px;height:5px;border-radius:9px;background:var(--track);margin:8px auto 0}
-.sheet .sh-head{display:flex;justify-content:space-between;align-items:center;padding:10px 20px 6px}
-.sheet .sh-head h3{margin:0;font-size:1.176rem;font-weight:750;letter-spacing:-.02em}
-.sheet .sh-body{overflow:auto;padding:4px 20px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.sheet .sh-head{display:flex;justify-content:space-between;align-items:center;padding:8px 16px 6px 20px;touch-action:none}
+.sheet .sh-head h3{margin:0;font-size:1.12rem;font-weight:700;letter-spacing:-.02em}
+.sheet .sh-close{width:40px;height:40px;border-radius:50%;background:var(--inner);display:grid;place-items:center;color:var(--muted);transition:transform .12s,background .15s}
+.sheet .sh-close:active{transform:scale(.94)}
+.sheet .sh-body{overflow:auto;overscroll-behavior:contain;padding:4px 20px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 .toggle{position:relative;width:51px;height:31px;border-radius:99px;background:var(--track);transition:background .2s;flex:none}
 .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
 .toggle.on{background:var(--green)}.toggle.on::after{transform:translateX(20px)}
@@ -234,7 +238,7 @@ textarea.note-in{width:100%;background:var(--card);border:0;border-radius:12px;p
 /* Work: a strong, warm screen so you can tell Work from Rest at a glance from the floor. */
 #overlay.work{background:var(--work);color:#fff}
 #overlay.work .kicker,#overlay.work .cue,#overlay.work .muted{color:rgba(255,255,255,.86)}
-#overlay.work .x,#overlay.work .btn.soft,#overlay.work .stepper button,#overlay.work .target,#overlay.work .samebtn,#overlay.work .warn,#overlay.work .chip{background:rgba(255,255,255,.18);color:#fff}
+#overlay.work .x,#overlay.work .btn.soft,#overlay.work .stepper button,#overlay.work .target,#overlay.work .samebtn,#overlay.work .warn,#overlay.work .chip,#overlay.work .formchip{background:rgba(255,255,255,.18);color:#fff}
 #overlay.work .samebtn.on{background:transparent;color:rgba(255,255,255,.8)}
 #overlay.work .dots i{background:rgba(255,255,255,.3)}#overlay.work .dots i.done{background:rgba(255,255,255,.65)}#overlay.work .dots i.cur{background:#fff}
 #overlay.work .timer.low{color:#FFE08A}
@@ -723,3 +727,93 @@ h2.title{font-family:var(--font);font-size:1.08rem;font-weight:700;letter-spacin
 .tw-loot,.tw-lose{background:rgba(14,16,20,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16)}
 .tw-tele{font-family:var(--mono);font-size:0.72rem}
 .tw-tele-hint{font-family:var(--font)}
+
+/* ---------- Apple iOS HIG & Visual Polish Audit Fixes ---------- */
+/* 1. Fast Hero inner chip/cell contrast & concentric radii */
+.fast-hero .chip:not(.on),.fast-hero .cell,.fast-hero .water-pill{background:var(--inner);box-shadow:none}
+.fast-hero .cell{border-radius:12px}
+.fast-hero .chips{margin:18px -18px 0;padding:2px 18px}
+.fast-hero .actions .btn{width:100%;min-height:44px}
+.fast-hero .fastring text{font-family:var(--mono)}
+.mk{stroke:var(--card);stroke-width:1.5}
+
+/* 2. Dark-glass Tower Loot buttons (fixes light-mode dark-on-dark) & neutral sprite boxes */
+.tw-loot .btn{background:#F2F4F8;color:#0D0F12}
+.tw-loot .btn.soft{background:rgba(255,255,255,.14);color:#F2F4F8}
+.tw-loot .btn:disabled{opacity:1;background:rgba(255,255,255,.08);color:#9aa2b1}
+.inv-prev,.tw-li,.pt-box,.pt-big{background:#1A1D24;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+
+/* 3. Prevent iOS Safari auto-zoom on selects & inputs */
+.inv-sort select,.rc-top select{font-size:max(1rem,16px)}
+
+/* 4. 44pt minimum hit targets + hit-slop expansion */
+.ov-top .x{width:44px;height:44px}
+.moods button{width:44px;height:44px}
+.qrep{min-height:44px;padding:0 14px;font-weight:600}
+.water-pill .wbtn{position:relative;width:36px;height:36px}
+.water-pill .wbtn::after,.tw-bulk button::after,.formchip::after{content:"";position:absolute;inset:-5px}
+.tw-bulk button{position:relative;min-height:36px;padding:5px 11px}
+.hero-acts .btn.sec{width:100%;min-height:44px;border-radius:12px;background:var(--inner);color:var(--text);font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+
+/* 5. EMOM smooth 150ms ring, compact Rest layout, mono numbers */
+#emom-ring{transition:stroke-dashoffset .15s linear!important}
+#overlay{overscroll-behavior:contain}
+.inv-grid,.fv-body{overscroll-behavior:contain}
+.emom-ring-in .timer,.stepper output,.stepper input{font-family:var(--mono)}
+#overlay.rest .emom-ring-wrap{width:136px;height:136px;margin:2px auto}
+#overlay.rest .emom-ring-wrap svg{width:136px;height:136px}
+#overlay.rest .emom-ring-in .timer{font-size:2.1rem}
+#overlay.rest .emom-ring-in .phaselabel{font-size:0.9rem}
+#overlay.rest .stepper{margin:8px 0 4px}
+#overlay.rest .stepper button{width:52px;height:52px}
+#overlay.rest .nextup{padding:10px 14px;font-size:0.95rem;margin-top:8px}
+
+/* 6. Wrapped card lists, unified Today action rows, Fitness quick bar & Recent Sessions */
+.card-list{background:var(--card);border-radius:16px;padding:4px 16px;box-shadow:var(--card-shadow)}
+.card-list .lvl.tappable{margin:0 -10px;padding:12px 10px;border-radius:10px}
+.card-list .lvl.tappable:active{background:var(--inner)}
+.keychip,.bountyline{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border-radius:14px;background:var(--card);font-size:0.84rem;font-weight:600;color:var(--text);box-shadow:var(--card-shadow);transition:background .12s,transform .12s}
+.keychip .chev,.bountyline .chev{color:var(--muted);font-size:1.2rem;line-height:1}
+.fastchip .poster.fast{background:var(--pill-p);color:var(--purple-text);box-shadow:none;text-shadow:none}
+.ladder i{background:var(--orange)}
+.ladder.done i{background:var(--green)}
+.fit-next-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:14px 16px;border-radius:16px;background:var(--card);box-shadow:var(--card-shadow);text-align:left;transition:background .12s,transform .12s}
+.fit-next-bar .fn-k{font-family:var(--mono);font-size:0.64rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fit-next-bar .fn-t{font-size:1rem;font-weight:700;margin-top:2px}
+.fit-next-bar .fn-cta{font-size:0.84rem;font-weight:600;color:var(--blue-text);white-space:nowrap}
+.lvl-form-tag{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:2px 7px;border-radius:999px;background:var(--inner);color:var(--muted);font-size:0.68rem;font-weight:600;vertical-align:1px}
+.tcard-hd{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tcard-hd .chev{color:var(--muted);font-size:1.05rem;line-height:1}
+.sess-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;min-height:44px}
+.sess-row:last-child{border-bottom:0}
+.sess-main{min-width:0}
+.sess-t{font-weight:600;font-size:0.9rem}
+.sess-s{font-size:0.75rem;color:var(--muted);margin-top:2px}
+.sess-r{flex:none;font-family:var(--mono);font-size:0.78rem;font-weight:600;color:var(--muted)}
+.set-grp{margin:16px 0 6px;font-family:var(--mono);font-size:0.66rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.set-grp:first-child{margin-top:4px}
+
+/* 7. Tower 4-segment sub-tabs & collapsible How You Earn */
+.tw-subtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--inner);border-radius:12px;padding:3px;margin-top:14px}
+.tw-subtabs button{min-height:38px;border-radius:9px;font-size:0.78rem;font-weight:600;color:var(--muted);transition:background .15s,color .15s}
+.tw-subtabs button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tw-pane[hidden]{display:none!important}
+.tw-how-det{margin-top:16px;background:var(--card);border-radius:16px;box-shadow:var(--card-shadow);overflow:hidden}
+.tw-how-det summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;font-weight:600;font-size:0.88rem;min-height:44px}
+.tw-how-det summary::-webkit-details-marker{display:none}
+.tw-how-det summary::after{content:"\203A";color:var(--muted);font-size:1.2rem;transition:transform .2s}
+.tw-how-det[open] summary::after{transform:rotate(90deg)}
+.tw-how-det .tw-how{border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+.tab-dot{right:auto;left:calc(50% + 9px)}
+
+/* 8. Tactile :active & desktop :hover states + complete reduced-motion safety */
+#fastpill:active,.fastchip:active,.keychip:active,.bountyline:active,.fit-next-bar:active,.cell:active,.chip:active,.hist button:active,.menu button:active,.inv-tile:active,.rt-row:active,.tw-gear:active,.samebtn:active,.sess-row:active{transform:scale(.98);background:var(--inner)}
+@media (hover:hover){
+  .btn:not(:disabled):hover{opacity:.9}
+  .keychip:hover,.bountyline:hover,.fit-next-bar:hover,.fastchip:hover,.tcard.tappable:hover{background:var(--inner)}
+  #tabbar button:not(.on):hover{color:var(--text)}
+}
+@media (prefers-reduced-motion:reduce){
+  #sheet-root .sheet,#sheet-root .scrim,#ask-root .asksheet,#ask-root .scrim,#overlay,#toast{animation:none!important;transition:none!important}
+  svg circle{transition:none!important}
+}
