@@ -1,5 +1,5 @@
 // Tower engine: pure logic, no DOM. Mutates the game object it is given (state.game). Spec: docs/TOWER.md
-import { computeStreak, trainingDates, restFn, restBetween, monthOf } from '../logic.js';
+import { computeStreak, trainingDates, restFn, restBetween, restedPending, todayStr, monthOf } from '../logic.js';
 import { traitsOf, isElite } from './scene.js';
 
 export const CONFIG = {
@@ -523,4 +523,79 @@ export function ascend(g) {
   for (const it of g.stash) if (!it.lock && !it.set) g.sweat += scrapOf(it);   // unlocked stash items are scrapped; locked ones and set pieces stay
   g.stash = g.stash.filter((it) => it.lock || it.set);
   return gain;
+}
+
+// ---------- bulk buy, milestones, combat forecast & reward preview ----------
+const spdCapLv = () => Math.ceil((CONFIG.spd.max - CONFIG.spd.base) / CONFIG.spd.per - 1e-9);
+export function nextMilestone(lv) {
+  const step = CONFIG.milestoneEvery, next = (Math.floor(lv / step) + 1) * step;
+  return { next, away: next - lv, mult: CONFIG.milestoneMult };
+}
+// Computes how many levels a bulk buy (1, 10, or 'max') will purchase and the total Sweat cost.
+export function statBulkPlan(g, stat, mode = 1) {
+  if (!(stat in g.stats)) return { count: 0, cost: 0, maxed: true };
+  const lv0 = g.stats[stat], cap = stat === 'spd' ? spdCapLv() : Infinity;
+  if (lv0 >= cap) return { count: 0, cost: 0, maxed: true };
+  const want = mode === 'max' ? Math.min(200, cap - lv0) : Math.min(Math.max(1, Number(mode) || 1), cap - lv0);
+  let cost = 0, count = 0;
+  for (let i = 0; i < want; i++) {
+    const c = statCost(stat, lv0 + i);
+    if (mode === 'max' && count > 0 && cost + c > g.sweat) break;
+    if (mode === 'max' && count === 0 && c > g.sweat) return { count: 0, cost: c, maxed: false };
+    cost += c; count++;
+    if (mode !== 'max' && count >= want) break;
+  }
+  return { count, cost, maxed: false };
+}
+export function buyStatBulk(g, stat, mode = 1) {
+  const plan = statBulkPlan(g, stat, mode);
+  if (plan.maxed || plan.count <= 0 || g.sweat < plan.cost) return 0;
+  g.sweat -= plan.cost; g.stats[stat] += plan.count;
+  return plan.count;
+}
+export function focusBulkPlan(g, up, mode = 1) {
+  const def = CONFIG.focusUp[up];
+  if (!def || !focusOpen(g, up)) return { count: 0, cost: 0, maxed: false, locked: true };
+  const lv0 = g.focusUp[up], mx = focusMax(g, up);
+  if (lv0 >= mx) return { count: 0, cost: 0, maxed: true, locked: false };
+  const want = mode === 'max' ? (mx - lv0) : Math.min(Math.max(1, Number(mode) || 1), mx - lv0);
+  let cost = 0, count = 0;
+  for (let i = 0; i < want; i++) {
+    const c = focusCost(up, lv0 + i);
+    if (mode === 'max' && count > 0 && cost + c > g.focus) break;
+    if (mode === 'max' && count === 0 && c > g.focus) return { count: 0, cost: c, maxed: false, locked: false };
+    cost += c; count++;
+    if (mode !== 'max' && count >= want) break;
+  }
+  return { count, cost, maxed: false, locked: false };
+}
+export function buyFocusBulk(g, up, mode = 1) {
+  const plan = focusBulkPlan(g, up, mode);
+  if (plan.locked || plan.maxed || plan.count <= 0 || g.focus < plan.cost) return 0;
+  g.focus -= plan.cost; g.focusUp[up] += plan.count;
+  return plan.count;
+}
+// Live combat telemetry for the Tower panel: DPS, TTK, timer, and why the hero wins or stalls.
+export function combatForecast(g, floor = g.floor) {
+  const f = fight(g, floor);
+  if (atDoor(g) && floor === g.floor) return { ...f, status: 'door', hint: 'Boss door locked — train to earn a key' };
+  if (f.win) return { ...f, status: 'win', hint: f.enemy.boss ? `Clears boss in ${f.t.toFixed(1)}s` : `Clears in ${f.t.toFixed(1)}s` };
+  if (f.late) return { ...f, status: 'timer', hint: `Boss enrage (${Math.round(f.timer)}s) — need more Attack or Speed` };
+  if (f.dps <= 0) return { ...f, status: 'dps', hint: 'Regen outheals DPS — upgrade Attack' };
+  return { ...f, status: 'hp', hint: `KO in ${f.tDie.toFixed(1)}s — need more Health or Guard` };
+}
+// Preview what today's next session will pay into the Tower before starting.
+export function sessionRewardPreview(state, minimum = false, today = todayStr()) {
+  const g = state.game ? ensureGame(state) : null;
+  const sessionsToday = (state.sessions || []).filter((s) => s.date === today).length;
+  if (sessionsToday >= CONFIG.dailyLimit) return { sweat: 0, keys: 0, rested: false, capped: true };
+  const dates = trainingDates(state);
+  const tr = computeStreak(dates.includes(today) ? dates : [...dates, today], today, restFn(state.settings));
+  const stam = g ? 1 + CONFIG.staminaPer * (g.focusUp.endurance || 0) + trainBonus(g) + talFx(g, 'prospector') : 1;
+  const rested = sessionsToday === 0 && restedPending(state, today);
+  let amt = (minimum ? CONFIG.minimumSweat : CONFIG.sessionSweat) * streakMult(tr.current);
+  if (sessionsToday === 1) amt *= CONFIG.secondHalf;
+  const sweat = Math.round(amt * (stam + (rested ? CONFIG.restedBonus : 0)));
+  const keys = g && g.keys >= keyCap(g) ? 0 : CONFIG.sessionKeys;
+  return { sweat, keys, rested, capped: false };
 }

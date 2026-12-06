@@ -3,15 +3,16 @@ import { isGuidePending } from './form/pending.js';
 import {
   todayStr, addDays, defaultState, sessionPlan, placeFromCalibration, applyCalibration, finishSession,
   trainingDates, fastingDates, computeStreak, heatmap, runningFast, startFast, endFast, editFast,
-  deleteFast, fastStage, fastStats, moveTrend, moveProgress, recentEvents, growthOffer,
+  deleteFast, fastStage, nextFastStage, addFastWater, fastStats, moveTrend, moveProgress, recentEvents, growthOffer,
   acceptGrowth, dismissGrowth, barUnlockDue, setPullupBar, backupDue, markBackedUp, rangeOf, moveSeries, repTotals, sessionTotals, restFn, setRestDays, MAX_REST_DAYS, monthOf
 } from './logic.js';
 import { load, save, exportJSON, importJSON, normalise, STORAGE_KEY, saveLive, loadLive, clearLive, liveInfo } from './store.js';
 import { migrate } from './logic.js';
 import { ensurePersist, idbStore, listSnaps, snapshot, restoreOffer, importConfirm, restoreConfirm, backupCardText, fmtSize } from './backup.js';
-import { CONFIG, ensureGame, syncRewards, offlineCatchUp, buyStat, buyFocus, canAscend, ascend, buyTalent, respec, hatchEgg, setPet, petName, forge, forgeCost, toggleLock, equip, findItem, atDoor, fightFloor, readyBoss } from './game/engine.js';
-import { viewTower, mountTower, unmountTower, towerMounted, refreshTowerUi, gearSheet, petSheet, invSheet, invPatch, mountInv, unmountInv, newInv, equipMsg, heroHit, statVal, closeLoot, keysLabel, AFF_NAME, showChest } from './game/view.js';
+import { CONFIG, ensureGame, syncRewards, offlineCatchUp, buyStatBulk, buyFocusBulk, canAscend, ascend, buyTalent, respec, hatchEgg, setPet, petName, forge, forgeCost, toggleLock, equip, findItem, atDoor, fightFloor, readyBoss, sessionRewardPreview, focusForFast, petFx, eggReady } from './game/engine.js';
+import { viewTower, mountTower, unmountTower, towerMounted, refreshTowerUi, gearSheet, petSheet, invSheet, invPatch, mountInv, unmountInv, newInv, equipMsg, heroHit, statVal, closeLoot, keysLabel, AFF_NAME, showChest, getBuyMode, setBuyMode } from './game/view.js';
 import { ensureBounty, bountyStatus, bountyShort, bountyText, claimBounty } from './game/bounty.js';
+import { computeMilestones } from './game/milestones.js';
 import { monthRecap, recapMonths, drawRecap, summaryText, monthName, monthLabel } from './recap.js';
 
 /* ---------- helpers ---------- */
@@ -142,11 +143,23 @@ function streakCard({ label, st, dates, pct, color, meta, now, attr }) {
 }
 
 /* ---------- header / tabs ---------- */
+function hasTowerAlert() {
+  try {
+    const st = bountyStatus(state, todayStr());
+    if (st && st.claimable) return true;
+    if (!state.game) return false;
+    const g = ensureGame(state);
+    if (g.pets && g.pets.eggs && g.pets.eggs.some(eggReady)) return true;
+    if (fightFloor(g) && g.keys > 0) return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
 function renderChrome() {
   $('#header').innerHTML = `<div class="brand"><button class="avatar" data-act="settings" aria-label="Settings">M</button><div class="wordmark">streaks&#10022;</div></div>
     <div class="pillbar"><button data-act="quick" aria-label="Quick log">${I.plus}</button><button data-act="settings" aria-label="Settings">${I.gear}</button></div>`;
+  const alert = hasTowerAlert();
   const tabs = [['today', 'Today', I.today], ['fitness', 'Fitness', I.fitness], ['tower', 'Tower', I.tower], ['fast', 'Fast', I.fast], ['progress', 'Progress', I.progress]];
-  $('#tabbar').innerHTML = tabs.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"${tab === id ? ' aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('');
+  $('#tabbar').innerHTML = tabs.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"${tab === id ? ' aria-current="page"' : ''}${id === 'tower' && alert ? ' aria-label="Tower, action ready"' : ''}>${ic}<span>${l}</span>${id === 'tower' && alert ? '<i class="tab-dot" aria-hidden="true"></i>' : ''}</button>`).join('');
   document.documentElement.style.setProperty('--tabh', ($('#tabbar').offsetHeight || 64) + 'px');
   renderPill();
 }
@@ -168,9 +181,13 @@ function sessionHero(done) {
   const lines = plan.moves.map((m) => `<div class="line">${I.bolt}<span>${esc(m.levelName)}${m.needsCalibration ? '' : ' &middot; ' + m.target + (m.unit === 'sec' ? ' sec' : ' reps') + (m.perSide ? ' each side' : '')}</span></div>`).join('')
     + (nCal ? `<div class="line calnote">${nCal === plan.moves.length ? 'First session: you do a test set of each move.' : `First you do a test set of ${nCal === 1 ? 'the new move' : `${nCal} new moves`}.`}</div>` : '');
   const rest = !done && restFn(state.settings)(todayStr());   // a planned rest day with no training: the streak is safe, Start stays
+  const prev = sessionRewardPreview(state, false);
+  const rewardBar = !prev.capped
+    ? `<div class="rewbar" aria-label="Estimated Tower reward">${prev.sweat > 0 ? `<span class="rewchip tnum">+${prev.sweat} Sweat</span>` : ''}${prev.keys > 0 ? `<span class="rewchip">+${prev.keys} Boss key</span>` : ''}${prev.rested ? '<span class="rewchip rested">Rested +10%</span>' : ''}</div>`
+    : '';
   const buttons = done
-    ? `<div class="donebar">Done today &#10003;</div><div class="sub-actions"><button class="link" data-act="startSession">Train again</button><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`
-    : `<button class="btn block" data-act="startSession">Start</button><div class="sub-actions"><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`;
+    ? `<div class="donebar">Done today &#10003;</div>${rewardBar}<div class="sub-actions"><button class="link" data-act="startSession">Train again</button><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`
+    : `${rewardBar}<button class="btn block" data-act="startSession">Start</button><div class="sub-actions"><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`;
   return `<div class="section"><h2 class="title">Today's session</h2>
    <div class="hero"><div class="rowcard"><div class="poster ${esc(plan.dayId)}">${esc((dayShort[plan.dayId] || plan.dayName).toUpperCase())}</div>
     <div class="rowbody"><div class="meta">Next in rotation</div><div class="rtitle">${esc(plan.dayName)} &middot; EMOM ${plan.minutes}</div>
@@ -210,20 +227,35 @@ function viewToday() {
   const fsPct = fs.doneToday ? 1 : run ? Math.min(1, fHrs / minH) : 0;
   const fsMeta = fs.doneToday ? 'Counted today' : run ? `${fmtH(fHrs)} of ${minH}h` : 'No fast yet today';
   const done = tr.doneToday;
-  let html = `${sessionHero(done)}${recapLine(now)}${keyChip()}${bountyLine()}
-  <div class="section"><div class="rings">${streakCard({ label: 'Training', st: tr, dates: trDates, pct: done ? 1 : 0, color: 'var(--green)', meta: done ? 'Done today' : 'Not trained yet', now })}${streakCard({ label: 'Fasting', st: fs, dates: fsDates, pct: fsPct, color: 'var(--purple)', meta: fsMeta, now, attr: 'data-fring' })}</div></div>`;
-  if (!run) html += `<div class="section"><h2 class="title"><button class="titlebtn" data-act="tab" data-tab="fast">Fast <span class="chev" aria-hidden="true">&rsaquo;</span></button></h2>
-   <button class="fastchip" data-act="tab" data-tab="fast"><div class="poster fast">FAST</div><div><div class="t">Start a fast</div><div class="small muted">Goal ${state.settings.fastGoalHours}h</div></div></button></div>`;
+  const gNow = state.game ? ensureGame(state) : null;
+  const owl = gNow ? 1 + (petFx(gNow).focus || 0) : 1;
+  const estFocus = run ? Math.round(focusForFast(Math.max(fHrs, run.goalHours), minH) * owl) : 0;
+  const fsMetaFull = run ? `${fsMeta} &middot; +${estFocus} Focus at goal` : fsMeta;
+  let right = `<div class="section"><div class="rings">${streakCard({ label: 'Training', st: tr, dates: trDates, pct: done ? 1 : 0, color: 'var(--green)', meta: done ? 'Done today' : 'Not trained yet', now })}${streakCard({ label: 'Fasting', st: fs, dates: fsDates, pct: fsPct, color: 'var(--purple)', meta: fsMetaFull, now, attr: 'data-fring' })}</div></div>`;
+  if (!run) right += `<div class="section"><h2 class="title"><button class="titlebtn" data-act="tab" data-tab="fast">Fast <span class="chev" aria-hidden="true">&rsaquo;</span></button></h2>
+   <button class="fastchip" data-act="tab" data-tab="fast"><div class="poster fast">FAST</div><div><div class="t">Start a fast</div><div class="small muted">Goal ${state.settings.fastGoalHours}h &middot; +${Math.round(focusForFast(state.settings.fastGoalHours, minH) * owl)} Focus</div></div></button></div>`;
   const cards = [];
   const g = growthOffer(state, today);
   if (g) cards.push(`<div class="note"><h3>Ready for ${g.minutes}-minute sessions?</h3><p>You trained 5 or more days a week for 4 weeks in a row. You can add another move to each session.</p><div class="row"><button class="btn sm" data-act="growYes">Yes, grow</button><button class="link" data-act="growNo">Not now</button></div></div>`);
   if (barUnlockDue(state)) cards.push(`<div class="note"><h3>Get a pull-up bar</h3><p>You have maxed out the rows you can do with a kettlebell. A pull-up bar unlocks the next levels.</p><div class="row"><button class="btn sm" data-act="gotBar">I have a bar</button></div></div>`);
   if (backupDue(state, now)) cards.push(`<div class="note"><h3>Back up your data</h3><p>${esc(backupCardText(state))}</p><div class="row"><button class="btn sm" data-act="export">Back up now</button></div></div>`);
-  if (cards.length) html += `<div class="section"><h2 class="title">For you</h2>${cards.join('')}</div>`;
-  return html;
+  if (cards.length) right += `<div class="section"><h2 class="title">For you</h2>${cards.join('')}</div>`;
+  return `<div class="bento-2"><div class="bento-main">${sessionHero(done)}${recapLine(now)}${keyChip()}${bountyLine()}</div><div class="bento-side">${right}</div></div>`;
 }
 
 /* ---------- Fast ---------- */
+let fastBackdate = 'now'; // 'now' | '30m' | '1h' | '8pm'
+function fastStartDate(mode, now = new Date()) {
+  const d = new Date(now);
+  if (mode === '30m') return new Date(d.getTime() - 30 * 60000);
+  if (mode === '1h') return new Date(d.getTime() - 60 * 60000);
+  if (mode === '8pm') {
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20, 0, 0, 0);
+    if (t > d) t.setDate(t.getDate() - 1);
+    return t;
+  }
+  return d;
+}
 function curGoal() { const r = runningFast(state); return r ? r.goalHours : state.settings.fastGoalHours; }
 // Zero-style: the ring scale is the goal, so the arc hits 100% exactly at the goal.
 const fastScale = (goal) => goal;
@@ -235,31 +267,58 @@ function stageMarks(hrs, scale, goal) {
     return `<circle class="mk ${hrs >= h ? 'on' : ''}" data-stage-h="${h}" cx="${x}" cy="${y}" r="4.5"/><text x="${lx}" y="${ly}" transform="rotate(90 ${lx} ${ly})" text-anchor="middle" dominant-baseline="central">${h}h</text>`; }).join('');
   return out;
 }
+const MOOD_TAG = ['', 'Low', 'Flat', 'Okay', 'Good', 'Great'];
+function fastTimelineHtml(hrs, run) {
+  return `<div class="ftimeline" aria-label="Fasting stages">${FAST_STAGES.map((s, i) => {
+    const next = FAST_STAGES[i + 1], active = run && hrs >= s.fromH && (!next || hrs < next.fromH), reached = run && hrs >= s.fromH;
+    return `<div class="ft-step${reached ? ' on' : ''}${active ? ' cur' : ''}" data-tl-h="${s.fromH}"><div class="ft-dot" aria-hidden="true">${reached ? '&#10003;' : s.fromH + 'h'}</div><div class="ft-body"><div class="ft-nm">${esc(s.label)} <span class="ft-h">${s.fromH}h+</span></div><div class="ft-d">${esc(s.detail)}</div></div></div>`;
+  }).join('')}</div>`;
+}
 function viewFast() {
   const run = runningFast(state), now = new Date();
   const goal = curGoal(), scale = fastScale(goal);
   const el = run ? now - new Date(run.start) : 0;
-  const hrs = el / 3.6e6, st = fastStage(hrs);
+  const hrs = el / 3.6e6, st = fastStage(hrs), nxt = nextFastStage(hrs);
   const fs = computeStreak(fastingDates(state), todayStr());
   const stats = fastStats(state, now);
   const pre = presets();
+  const minH = state.settings.fastMinHours || 12;
+  const gNow = state.game ? ensureGame(state) : null;
+  const owl = gNow ? 1 + (petFx(gNow).focus || 0) : 1;
+  const goalFocus = Math.round(focusForFast(goal, minH) * owl);
+  const nowFocus = run ? Math.round(focusForFast(hrs, minH) * owl) : 0;
   const chips = pre.map((p) => `<button class="chip ${p.hours != null && p.hours === goal ? 'on' : ''}" data-act="preset" data-h="${p.hours ?? ''}">${esc(p.label)}</button>`).join('');
-  let html = `<div class="section"><div class="fastring">${ring({ r: 120, stroke: 16, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? 'var(--green)' : 'var(--purple)', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
+  const backChips = [['now', 'Now'], ['30m', '30m ago'], ['1h', '1h ago'], ['8pm', 'Last night 8pm']].map(([k, l]) => `<button class="chip sm ${fastBackdate === k ? 'on' : ''}" data-act="fastBackdate" data-bd="${k}">${l}</button>`).join('');
+  let left = `<div class="section"><div class="fastring">${ring({ r: 120, stroke: 16, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? 'var(--green)' : 'var(--purple)', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
     <div class="mid"><div class="elapsed tnum" data-fast-elapsed>${fmtClock(el)}</div><div class="sub" data-fast-sub>${run ? subText(hrs, goal) : `Goal ${goal} hours`}</div></div></div>`;
-  if (run) html += `<div class="cells"><label class="cell"><span class="cl">Started</span><span class="cv tnum">${esc(fmtWhen(run.start))}</span><span class="cs">Tap to edit</span><input id="fstart" type="datetime-local" aria-label="Started: ${esc(fmtWhen(run.start))}" value="${toLocalInput(run.start)}" max="${toLocalInput(new Date().toISOString())}" data-change="fastStart"></label>
-    <button class="cell" data-act="goalSheet"><span class="cl">Goal ends</span><span class="cv tnum">${esc(fmtWhen(new Date(new Date(run.start).getTime() + run.goalHours * 3.6e6).toISOString()))}</span><span class="cs">Goal ${+run.goalHours}h &middot; tap to change</span></button></div>`;
-  html += `<div class="stagebox"><div class="sl" data-stage-label>${run ? esc(st.label) : 'Not fasting'}</div><div class="sd" data-stage-detail>${run ? esc(st.detail) : 'Start a fast when you finish eating.'}</div>
+  if (run) {
+    const water = Number.isFinite(run.water) ? run.water : 0;
+    left += `<div class="cells"><label class="cell"><span class="cl">Started</span><span class="cv tnum">${esc(fmtWhen(run.start))}</span><span class="cs">Tap to edit</span><input id="fstart" type="datetime-local" aria-label="Started: ${esc(fmtWhen(run.start))}" value="${toLocalInput(run.start)}" max="${toLocalInput(new Date().toISOString())}" data-change="fastStart"></label>
+      <button class="cell" data-act="goalSheet"><span class="cl">Goal ends</span><span class="cv tnum">${esc(fmtWhen(new Date(new Date(run.start).getTime() + run.goalHours * 3.6e6).toISOString()))}</span><span class="cs">Goal ${+run.goalHours}h &middot; tap to change</span></button></div>
+      <div class="fast-meta-bar">
+        <div class="fast-syn-pill tnum" data-fast-reward>${nowFocus > 0 ? `+${nowFocus} Focus earned` : `+${goalFocus} Focus at ${goal}h`} &middot; +${Math.floor(hrs)}h egg warmth</div>
+        <div class="water-pill" role="group" aria-label="Hydration check-in">
+          <span class="small muted">Water</span>
+          <button class="wbtn" data-act="fastWater" data-d="-1" aria-label="Remove water glass"${water <= 0 ? ' disabled' : ''}>&minus;</button>
+          <b class="tnum" data-water-count>${water}</b>
+          <button class="wbtn" data-act="fastWater" data-d="1" aria-label="Add water glass">+</button>
+        </div>
+      </div>`;
+  }
+  left += `<div class="stagebox"><div class="sl" data-stage-label>${run ? esc(st.label) : 'Not fasting'}</div><div class="sd" data-stage-detail>${run ? esc(st.detail) : 'Start a fast when you finish eating.'}</div>
+    ${run && nxt ? `<div class="stage-next tnum" data-stage-next>Next: <b>${esc(nxt.stage.label)}</b> in ${fmtH(nxt.remainH)}</div>` : ''}
     <div class="est">Estimates based on time only &mdash; bodies vary.</div></div>
-    ${run ? '' : `<div class="chips">${chips}</div>`}
-    <div class="actions" style="justify-content:center"><button class="btn" data-act="${run ? 'endFast' : 'startFast'}">${run ? 'End fast' : 'Start fast'}</button></div>`;
+    ${run ? '' : `<div class="chips">${chips}</div><div class="backdate"><span class="small muted">Start time</span><div class="bd-chips">${backChips}</div></div>`}
+    <div class="actions" style="justify-content:center"><button class="btn" data-act="${run ? 'endFast' : 'startFast'}">${run ? 'End fast' : `Start fast${fastBackdate !== 'now' ? ` (${fastBackdate === '8pm' ? '8pm' : fastBackdate + ' ago'})` : ''}`}</button></div></div>`;
   const last = stats.history[stats.history.length - 1];
   const fsum = last ? `Last fast ${fmtH(last.hours)}. ${Math.min(7, stats.total)}-fast average ${fmtH(stats.avg7Hours)}.` : 'No completed fasts yet.';
-  html += `</div><div class="section"><h2 class="title">History</h2>
+  const right = `<div class="section"><h2 class="title">Metabolic timeline</h2>${fastTimelineHtml(hrs, !!run)}</div>
+    <div class="section"><h2 class="title">History</h2>
     <div class="stats"><div class="stat"><b>${stats.history.length ? fmtH(stats.avg7Hours) : '-'}</b><span>7-fast avg</span></div><div class="stat"><b>${stats.total ? fmtH(stats.longestHours) : '-'}</b><span>Longest</span></div><div class="stat"><b>${fs.current}</b><span>Day streak</span></div></div>
     <p class="chartsum" style="margin-top:12px">${fsum}</p>
     <div class="chart">${fastChart(stats.history)}</div>
-    <div class="hist">${stats.history.slice().reverse().map((h) => `<button data-act="editFast" data-id="${esc(h.id)}"><span>${esc(dmy(new Date(h.start)))}</span><span class="h tnum">${fmtH(h.hours)}</span></button>`).join('') || '<div class="empty">No completed fasts yet.</div>'}</div></div>`;
-  return html;
+    <div class="hist">${stats.history.slice().reverse().map((h) => `<button data-act="editFast" data-id="${esc(h.id)}"><span>${esc(dmy(new Date(h.start)))}${h.mood ? ` <span class="mood-tag">${MOOD_TAG[h.mood] || ''}</span>` : ''}</span><span class="h tnum">${fmtH(h.hours)}</span></button>`).join('') || '<div class="empty">No completed fasts yet.</div>'}</div></div>`;
+  return `<div class="bento-2"><div class="bento-main">${left}</div><div class="bento-side">${right}</div></div>`;
 }
 function subText(hrs, goal) { return hrs >= goal ? `Goal reached &middot; +${fmtH(hrs - goal)}` : `${fmtH(goal - hrs)} to go &middot; goal ${goal}h`; }
 function fastChart(h) {
@@ -274,6 +333,7 @@ function fastChart(h) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hours fasted for your last ${h.length} fast${h.length === 1 ? '' : 's'}, oldest first: ${h.map((x) => fmtH(x.hours)).join(', ')}. Dashed line is each goal.">${g}${bars}</svg><div class="legend"><span><i style="background:var(--purple)"></i>Hours fasted</span><span>- - goal</span></div>`;
 }
 function updateFastLive() {
+  if (document.visibilityState === 'hidden') return;
   const run = runningFast(state); if (!run) return;
   const now = new Date(), el = now - new Date(run.start), hrs = el / 3.6e6, goal = run.goalHours;
   document.querySelectorAll('[data-fast-elapsed]').forEach((n) => { n.textContent = fmtClock(el); });
@@ -289,8 +349,11 @@ function updateFastLive() {
     ringEl.setAttribute('stroke-dashoffset', (c * (1 - Math.min(1, hrs / fastScale(goal)))).toFixed(2));
     ringEl.setAttribute('stroke', hrs >= goal ? 'var(--green)' : 'var(--purple)');
     if (sub) sub.innerHTML = subText(hrs, goal);
-    const st = fastStage(hrs);
-    $('[data-stage-label]').textContent = st.label; $('[data-stage-detail]').textContent = st.detail;
+    const st = fastStage(hrs), nxt = nextFastStage(hrs);
+    const sl = $('[data-stage-label]'), sd = $('[data-stage-detail]'), sn = $('[data-stage-next]');
+    if (sl) sl.textContent = st.label;
+    if (sd) sd.textContent = st.detail;
+    if (sn) sn.innerHTML = nxt ? `Next: <b>${esc(nxt.stage.label)}</b> in ${fmtH(nxt.remainH)}` : 'Deep fast active';
     document.querySelectorAll('[data-stage-h]').forEach((n) => n.classList.toggle('on', hrs >= +n.dataset.stageH));
   }
 }
@@ -363,7 +426,7 @@ function trendSheet(id) {
   if (!t.enough) msg = `<p class="tmsg">Not enough data yet: ${t.cur.length} of ${t.need} sessions.</p>`;
   else if (t.flat) msg = `<p class="tmsg">Flat lately. Rest, sleep and full sessions help.</p>`;
   else msg = `<p class="tmsg"><b class="tnum">+${t.slope.toFixed(1)} ${word} a session</b></p>${t.top ? '<p class="tsub">You are on the top level. Aim for the max.</p>' : `<p class="tmsg">${t.est.over ? `${t.est.sessions}+ sessions to level up` : `About ${t.est.sessions} session${t.est.sessions === 1 ? '' : 's'} to level up`}</p><p class="tsub">A rough guide from your recent sessions, not a promise.</p>`}`;
-  return { title: esc(name), body: `<div class="ln muted" style="margin-bottom:10px">${esc(t.levelName)}${t.capped ? ` &middot; <span class="fit">Max ${t.max} (fits ${workSecOf()} s work)</span>` : ''}</div>${trendChart(t, name) || '<p class="muted">No sessions logged for this move yet.</p>'}${msg}` };
+  return { title: name, body: `<div class="ln muted" style="margin-bottom:10px">${esc(t.levelName)}${t.capped ? ` &middot; <span class="fit">Max ${t.max} (fits ${workSecOf()} s work)</span>` : ''}</div>${trendChart(t, name) || '<p class="muted">No sessions logged for this move yet.</p>'}${msg}` };
 }
 function evLabel(e) {
   const n = moveName(e.moveId), lv = levelName(e);
@@ -405,11 +468,12 @@ const ladder = (m) => Array.from({ length: m.levelsTotal }, (_, i) => `<span><i 
 function viewFitness() {
   const mp = moveProgress(state), today = todayStr();
   const done = computeStreak(trainingDates(state), today).doneToday;
-  return `${sessionHero(done)}<div class="section"><h2 class="title">Levels</h2>
+  const left = `${sessionHero(done)}<div class="section"><h2 class="title">Levels</h2>
     ${mp.map((m) => `<div class="lvl${lvlAttrs(m)}><div class="top"><span class="nm">${esc(m.name)}</span><span class="tg">${m.idx === m.levelsTotal - 1 && m.frac === 1 ? '<span class="mastered">Mastered</span> ' : ''}Target ${m.target}/${m.range[1]}${m.unit === 'sec' ? 's' : ''}</span></div>
-    <div class="ln">Level ${m.level + 1} of ${m.levelsTotal} &middot; ${esc(m.levelName)}${m.best ? ` &middot; best ${m.best}` : ''}</div>${m.capped ? `<div class="fit">Max ${m.range[1]} (fits ${workSecOf()} s work)</div>` : ''}<div class="ladder" aria-hidden="true">${ladder(m)}</div></div>`).join('')}</div>
-  ${repCard(today)}
+    <div class="ln">Level ${m.level + 1} of ${m.levelsTotal} &middot; ${esc(m.levelName)}${m.best ? ` &middot; best ${m.best}` : ''}</div>${m.capped ? `<div class="fit">Max ${m.range[1]} (fits ${workSecOf()} s work)</div>` : ''}<div class="ladder" aria-hidden="true">${ladder(m)}</div></div>`).join('')}</div>`;
+  const right = `${repCard(today)}
   <div class="section"><h2 class="title">Progress by move</h2><p class="chartsum">Your place on each ladder. Steps up are level-ups.</p><div class="trends">${moveTrend(state, today, 8).map(trendCard).join('')}</div></div>`;
+  return `<div class="bento-2"><div class="bento-main">${left}</div><div class="bento-side">${right}</div></div>`;
 }
 /* ---------- monthly recap ---------- */
 // The card is drawn on demand (Progress tab only) and cached by month and a signature of its data, so a re-render never redraws it.
@@ -451,18 +515,28 @@ async function recapOut(ym, share) {
     saveBlob(blob, name); if (!share) toast('Image saved.');
   } catch (e) { if (!(e && e.name === 'AbortError')) toast('Could not share. Try Save image.'); }
 }
+function milestonesSection() {
+  const list = computeMilestones(state, new Date());
+  const doneN = list.filter((m) => m.done).length;
+  return `<div class="section"><div class="tw-sec-head"><h2 class="title">Milestones</h2><span class="small muted tnum">${doneN}/${list.length} unlocked</span></div>
+    <div class="ms-grid">${list.map((m) => `<div class="ms-card${m.done ? ' done' : ''}">
+      <div class="ms-top"><span class="ms-nm">${esc(m.name)}</span><span class="ms-val tnum">${m.done ? 'Done' : `${fmtN(m.current)}/${fmtN(m.target)}${m.unit}`}</span></div>
+      <div class="ms-desc">${esc(m.desc)}</div>
+      <div class="tw-prog" role="progressbar" aria-label="${esc(m.name)}" aria-valuemin="0" aria-valuemax="${m.target}" aria-valuenow="${m.current}"><i style="width:${Math.round(m.pct * 100)}%"></i></div>
+    </div>`).join('')}</div></div>`;
+}
 function viewProgress() {
   const today = todayStr();
   const tdates = trainingDates(state), fdates = fastingDates(state);
   const ev = recentEvents(state, 10);
   const trSt = computeStreak(tdates, today, restFn(state.settings)), fsSt = computeStreak(fdates, today);
   const trN = daysIn(tdates, 7, today), fsN = daysIn(fdates, 7, today);
-  return `${recapSection()}<div class="section"><h2 class="title">Highlights</h2><div class="feed">${ev.map((e) => { const [c, ic, t] = evLabel(e); return `<div class="ev"><div class="bd ${c}">${ic}</div><div><div>${t}</div><div class="when">${esc(dmy(new Date(e.at)))}</div></div></div>`; }).join('') || '<div class="empty">Your level-ups and personal bests will show here.</div>'}</div></div>
+  return `<div class="bento-2"><div class="bento-main">${recapSection()}${milestonesSection()}</div><div class="bento-side"><div class="section"><h2 class="title">Highlights</h2><div class="feed">${ev.map((e) => { const [c, ic, t] = evLabel(e); return `<div class="ev"><div class="bd ${c}">${ic}</div><div><div>${t}</div><div class="when">${esc(dmy(new Date(e.at)))}</div></div></div>`; }).join('') || '<div class="empty">Your level-ups and personal bests will show here.</div>'}</div></div>
   <div class="section"><h2 class="title">Consistency</h2>
     <div class="heat"><div class="hh"><span>Training</span><span class="muted">Best ${trSt.longest}</span></div><p class="chartsum">${trN} of the last 7 days.</p>${heatSvg(tdates, 'var(--green)', 'Training')}
     <div class="legend"><span><i style="background:var(--green)"></i>Trained</span><span><i style="background:var(--restday)"></i>Planned rest day</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div>
     <div class="heat"><div class="hh"><span>Fasting</span><span class="muted">Best ${fsSt.longest}</span></div><p class="chartsum">${fsN} of the last 7 days.</p>${heatSvg(fdates, 'var(--purple)', 'Fasting')}
-    <div class="legend"><span><i style="background:var(--purple)"></i>Fasted</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div></div>`;
+    <div class="legend"><span><i style="background:var(--purple)"></i>Fasted</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div></div></div></div>`;
 }
 
 /* ---------- sheets ---------- */
@@ -518,7 +592,7 @@ function sheetHtml() {
       <div class="field" style="display:block"><label for="efn">Note</label><textarea id="efn" class="note-in">${esc(f.note)}</textarea></div>
       <div class="actions" style="justify-content:space-between"><button class="btn" data-act="saveFast">Save</button><button class="link red" data-act="delFast">Delete</button></div>`;
   }
-  return `<div class="scrim" data-act="closeSheet"></div><div class="sheet${sheet.type === 'inv' ? ' inv' : ''}" role="dialog" aria-label="${title}"><div class="grab"></div><div class="sh-head"><h3>${title}</h3><button class="avatar" data-act="closeSheet" aria-label="Close" style="width:32px;height:32px">${I.x.replace('class="ic"', 'class="ic sm"')}</button></div><div class="sh-body">${body}</div></div>`;
+  return `<div class="scrim" data-act="closeSheet"></div><div class="sheet${sheet.type === 'inv' ? ' inv' : ''}" role="dialog" aria-label="${esc(title)}"><div class="grab"></div><div class="sh-head"><h3>${esc(title)}</h3><button class="avatar" data-act="closeSheet" aria-label="Close" style="width:32px;height:32px">${I.x.replace('class="ic"', 'class="ic sm"')}</button></div><div class="sh-body">${body}</div></div>`;
 }
 function renderSheet() {
   const root = $('#sheet-root'), old = $('.sh-body', root), sc = old ? old.scrollTop : 0;
@@ -558,8 +632,15 @@ function beep(freq = 660, dur = 0.12, vol = 0.5) {
   } catch (e) { /* ignore */ }
 }
 // start/minute: a slot begins. tick: 3-2-1. rest: work ends. end: session over.
-const liveTone = (ok) => { if (ok) { beep(784, 0.15); setTimeout(() => beep(1047, 0.3), 160); } else beep(247, 0.5, 0.4); };   // boss fight: win, lose
+const liveTone = (ok) => { if (ok) { beep(784, 0.15); setTimeout(() => beep(1047, 0.3), 160); haptic([20, 40, 35]); } else { beep(247, 0.5, 0.4); haptic(50); } };   // boss fight: win, lose
 const BEEP = { start: [988, 0.25], minute: [988, 0.3], tick: [440, 0.08], rest: [523, 0.4], end: [784, 0.6] };
+const haptic = (p = 12) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* ignore */ } };
+function sfx(kind) {
+  unlockAudio();
+  if (kind === 'buy') { beep(660, 0.06, 0.22); haptic(8); }
+  else if (kind === 'forge') { beep(520, 0.07, 0.25); setTimeout(() => beep(880, 0.1, 0.22), 75); haptic([10, 20, 12]); }
+  else if (kind === 'hatch') { beep(587, 0.09, 0.28); setTimeout(() => beep(784, 0.11, 0.28), 90); setTimeout(() => beep(1047, 0.2, 0.3), 190); haptic([15, 30, 25]); }
+}
 async function lockScreen() {
   try {
     if (!('wakeLock' in navigator)) throw new Error('none');
@@ -661,17 +742,20 @@ function renderSession() {
     const side = slot.side ? ` &middot; ${sideWord(slot.side)}` : '';
     const label = `<div class="kicker" id="minLabel">Minute ${s.idx + 1} of ${p.minutes}${side}${s.pausedAt ? ' &middot; Paused' : ''}</div>`;
     const warn = s.wlOk === false ? '<div class="warn" style="align-self:center">Keep your screen on manually.</div>' : '';
+    const emomRing = `<div class="emom-ring-wrap">${ring({ r: 84, stroke: 8, pct: 1, color: s.ph === 'work' ? '#fff' : 'var(--blue-text)', size: 184, attr: 'id="emom-ring"' })}<div class="emom-ring-in"><div class="phaselabel">${s.ph === 'work' ? 'Work' : 'Rest'}</div><div class="timer" id="timer">--:--</div></div></div>`;
     if (s.ph === 'work') {
       const effort = pm.rir2 ? 'Stop about 2 reps before failure.' : 'Max out with good form. Stop when the next rep would break form.';
       const beat = pm.unit === 'sec' ? `Hold up to ${s.workSec} s` : `Beat ${pm.target}`;
-      mid = `${label}<div class="phaselabel">Work</div><div class="timer" id="timer">--:--</div><div class="dots">${dots}</div>
+      mid = `${label}${emomRing}<div class="dots">${dots}</div>
       <div class="mname">${esc(pm.name)}</div><div class="lname">${esc(pm.levelName)} ${formChip(pm.moveId, pm.level, pm.levelName)}</div><div class="cue">${esc(pm.cue)}</div>
       <div class="cue">${effort}</div>
       <div class="target" style="margin-top:8px">${beat}</div>
       ${prev ? `<div class="prevrow"><span>Last set</span>${stepperHtml('prev', s.logs[s.idx - 1], true)}${sameBtn('prev')}</div>` : ''}${warn}`;
     } else {
-      mid = `${label}<div class="phaselabel">Rest</div><div class="timer" id="timer">--:--</div><div class="dots">${dots}</div>
-      <div class="kicker" style="margin-top:12px">${pm.unit === 'sec' ? 'Seconds held' : 'Reps this set'}</div>${stepperHtml('log', s.logs[s.idx])}${sameBtn('log')}
+      const unitStep = pm.unit === 'sec' ? 5 : 1;
+      const qchips = `<div class="qreps" role="group" aria-label="Quick rep adjustments">${[-2, -1, 0, 1, 2].map((k) => `<button class="qrep" data-act="qrep" data-d="${k * unitStep}" data-target="${k === 0 ? pm.target : ''}">${k === 0 ? `Target (${pm.target})` : (k > 0 ? `+${k * unitStep}` : `${k * unitStep}`)}</button>`).join('')}</div>`;
+      mid = `${label}${emomRing}<div class="dots">${dots}</div>
+      <div class="kicker" style="margin-top:8px">${pm.unit === 'sec' ? 'Seconds held' : 'Reps this set'}</div>${stepperHtml('log', s.logs[s.idx])}${qchips}${sameBtn('log')}
       <div class="nextup" id="nextup">${nx}</div>${warn}`;
     }
     bot = `<div class="two"><button class="btn soft" data-act="pause">${s.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn soft" data-act="endEarly">End early</button></div>`;
@@ -719,9 +803,17 @@ function tickSession() {
     if (!s.pausedAt) beep(...(newSlot ? BEEP.minute : BEEP.rest));
     persistLive(); renderSession(); return;
   }
-  const rem = Math.ceil(((ph === 'work' ? workMs : 60000) - within) / 1000);
+  const phaseDurMs = ph === 'work' ? workMs : (60000 - workMs);
+  const remMs = Math.max(0, (ph === 'work' ? workMs : 60000) - within);
+  const rem = Math.ceil(remMs / 1000);
   const t = $('#timer');
   if (t) { t.textContent = `${pad(Math.floor(rem / 60))}:${pad(rem % 60)}`; t.classList.toggle('low', rem <= 3); }
+  const er = $('#emom-ring');
+  if (er) {
+    const c = parseFloat(er.getAttribute('stroke-dasharray')) || 527.79;
+    const pct = Math.max(0, Math.min(1, remMs / Math.max(1, phaseDurMs)));
+    er.setAttribute('stroke-dashoffset', (c * (1 - pct)).toFixed(2));
+  }
   if (!s.pausedAt && rem <= 3 && s.lastTick !== rem) { s.lastTick = rem; beep(...BEEP.tick); }
 }
 function finishRun(completed) {
@@ -818,7 +910,7 @@ const act = {
   fightBoss: () => { unlockAudio(); const g = ensureGame(state), b = fightFloor(g); liveBoss = b; tab = 'tower'; sheet = null; closeSession(); window.scrollTo(0, 0); },
   lootEquip: (el) => { const g = ensureGame(state), it = findItem(g, Number(el.dataset.id)); if (!it) return; const m = equipMsg(g, it); if (equip(g, it.id)) { save(state); refreshTowerUi(state); closeLoot(); toast(m); } },
   lootKeep: () => closeLoot(),
-  hatchEgg: () => { const r = hatchEgg(ensureGame(state)); if (!r) return; save(state); refreshTowerUi(state); sheet = { type: 'pet', ...r }; renderSheet(); },
+  hatchEgg: () => { const r = hatchEgg(ensureGame(state)); if (!r) return; sfx('hatch'); save(state); refreshTowerUi(state); renderChrome(); sheet = { type: 'pet', ...r }; renderSheet(); },
   setPet: (el) => { if (setPet(ensureGame(state), el.dataset.id)) { save(state); refreshTowerUi(state); toast(`${petName(el.dataset.id)} is now your active pet.`); } },
   makeActive: (el) => { if (setPet(ensureGame(state), el.dataset.id)) { save(state); refreshTowerUi(state); renderSheet(); toast(`${petName(el.dataset.id)} is now your active pet.`); } },
   growYes: () => commit(acceptGrowth(state)),
@@ -838,7 +930,9 @@ const act = {
   },
   toggleSound: () => { commit(withSettings(state, { soundOn: !state.settings.soundOn })); },
   toggleBar: () => { commit(setPullupBar(state, !state.settings.pullupBar)); },
-  startFast: () => { sheet = null; commit(startFast(state, new Date(), state.settings.fastGoalHours)); },
+  fastBackdate: (el) => { fastBackdate = el.dataset.bd || 'now'; render(); },
+  fastWater: (el) => { const d = Number(el.dataset.d) || 1; haptic(8); commit(addFastWater(state, d)); },
+  startFast: () => { const at = fastStartDate(fastBackdate, new Date()); fastBackdate = 'now'; sheet = null; haptic(12); commit(startFast(state, at, state.settings.fastGoalHours)); },
   endFast: async () => {
     const run = runningFast(state); if (!run) return;
     if (await ask({ title: 'End this fast?', message: `You have fasted for ${fmtH((Date.now() - new Date(run.start)) / 3.6e6)}.`, confirmLabel: 'End fast' })) { sheet = null; commit(endFast(state, new Date())); }
@@ -876,7 +970,15 @@ const act = {
       fillLog(i); s.logs[i] = Math.max(0, s.logs[i] + d * u); $('#out-' + w).value = s.logs[i]; markTouched(i);
     }
   },
-  same: (el) => { const s = sess; if (!s) return; const i = slotOf(el.dataset.w); fillLog(i); markTouched(i); },
+  same: (el) => { const s = sess; if (!s) return; const i = slotOf(el.dataset.w); fillLog(i); markTouched(i); haptic(10); },
+  qrep: (el) => {
+    const s = sess; if (!s || s.phase !== 'run') return;
+    const i = s.idx; fillLog(i);
+    if (el.dataset.target) s.logs[i] = Number(el.dataset.target);
+    else s.logs[i] = Math.max(0, s.logs[i] + Number(el.dataset.d));
+    const inp = $('#out-log'); if (inp) inp.value = s.logs[i];
+    markTouched(i); haptic(8);
+  },
   calibGo: () => { const c = sess.calib; c.result = placeFromCalibration(state, c.id, c.level, c.max); renderSession(); },
   calibNext: () => { initCalib(sess.calib.level + 1); renderSession(); },
   calibPrev: () => { initCalib(sess.calib.level - 1); renderSession(); },
@@ -887,9 +989,10 @@ const act = {
   endEarly: () => endEarly(),
   repRange: (el) => { repRange = el.dataset.range; render(); },
   repRow: (el) => { const id = el.dataset.move; if (repOpen.has(id)) repOpen.delete(id); else repOpen.add(id); render(); },
-  buyStat: (el) => { if (buyStat(ensureGame(state), el.dataset.stat)) { save(state); refreshTowerUi(state); } },
-  buyFocus: (el) => { if (buyFocus(ensureGame(state), el.dataset.up)) { save(state); refreshTowerUi(state); } },
-  buyTalent: (el) => { if (buyTalent(ensureGame(state), el.dataset.talent)) { save(state); refreshTowerUi(state); } },
+  buyMode: (el) => { setBuyMode(el.dataset.mode); refreshTowerUi(state); },
+  buyStat: (el) => { if (buyStatBulk(ensureGame(state), el.dataset.stat, getBuyMode()) > 0) { sfx('buy'); save(state); refreshTowerUi(state); } },
+  buyFocus: (el) => { if (buyFocusBulk(ensureGame(state), el.dataset.up, getBuyMode()) > 0) { sfx('buy'); save(state); refreshTowerUi(state); } },
+  buyTalent: (el) => { if (buyTalent(ensureGame(state), el.dataset.talent)) { sfx('buy'); save(state); refreshTowerUi(state); } },
   respec: () => { if (respec(ensureGame(state))) { save(state); refreshTowerUi(state); toast('Talents refunded.'); } },
   gearSheet: (el) => { unmountTower(); sheet = { type: 'gear', slot: el.dataset.slot, msg: '' }; renderSheet(); },
   // forge, lock and equip only re-render the sheet and patch the tab behind it, never the canvas
@@ -900,7 +1003,7 @@ const act = {
       const n = it, msg = a === 'reroll' ? `Rerolled ${AFF_NAME[was]} into ${AFF_NAME[n.aff[i].id]}.` : a === 'add' ? `Added ${AFF_NAME[n.aff[n.aff.length - 1].id]}.` : a === 'upgrade' ? `Upgraded to ${n.rarity}, added ${AFF_NAME[n.aff[n.aff.length - 1].id]}.` : `Tempered to level ${n.lvl}.`;
       const v1 = v0 ? statVal(g, SN[0], g.stats[SN[0]]) : ''; sheet.msg = `${msg}${v0 && v1 !== v0 ? ` ${SN[1]} ${v0} → ${v1}.` : ''} Spent ${c} Focus.`; sheet.hl = a === 'reroll' ? `aff${i}` : a;
       if (sheet.back) sheet.back.msg = sheet.msg;   // the inventory shows it too on the way back
-      save(state); refreshTowerUi(state); renderSheet(); toast(msg);
+      save(state); refreshTowerUi(state); renderSheet(); sfx('forge'); toast(msg);
     }
   },
   // inventory: taps patch the open sheet in place (invPatch), so the preview, the battle canvas and the stats behind it are never rebuilt
@@ -951,7 +1054,19 @@ document.addEventListener('click', (e) => {
   act[el.dataset.act](el, e);
 });
 document.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); return; }
+  if (sess && sess.phase === 'run' && !askOpen && !(e.target && e.target.matches && e.target.matches('input,textarea,select'))) {
+    if (e.key === ' ') { e.preventDefault(); act.pause(); }
+    else if (e.key === 'Enter' && sess.ph === 'rest') { e.preventDefault(); fillLog(sess.idx); markTouched(sess.idx); haptic(10); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && sess.ph === 'rest') {
+      e.preventDefault();
+      const d = e.key === 'ArrowUp' ? 1 : -1;
+      const pm = sess.plan.moves.find((m) => m.moveId === sess.plan.slots[sess.idx].moveId), u = pm.unit === 'sec' ? 5 : 1;
+      fillLog(sess.idx); sess.logs[sess.idx] = Math.max(0, sess.logs[sess.idx] + d * u);
+      const inp = $('#out-log'); if (inp) inp.value = sess.logs[sess.idx];
+      markTouched(sess.idx);
+    }
+  }
 });
 document.addEventListener('change', (e) => {
   const el = e.target;

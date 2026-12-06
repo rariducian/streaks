@@ -1,8 +1,8 @@
 // Tower tab: HTML view plus the battle canvas. Isometric stone floor, chibi units, drawn at art resolution then scaled up crisp.
-import { CONFIG, SLOTS, SLOT_STAT, TALENTS, SET_IDS, ensureGame, heroStats, fight, advance, offlineCatchUp, statCost, focusCost, focusMax, focusNextCap, nextCapFloor, capLevel, focusOpen, keyCap, bossTimer, canAscend, soulsFor, isBoss, atDoor, power, forgeCost, forgeBlock, stashMax, soulsLeft, talentCost, canRespec, lookOf, inventory, compareItem, findItem, setCounts, activeSets, tierNow, PET_IDS, petName, petText, petNeed, activePet, eggReady, sessionsToEgg } from './engine.js';
+import { CONFIG, SLOTS, SLOT_STAT, TALENTS, SET_IDS, ensureGame, heroStats, fight, advance, offlineCatchUp, statCost, focusCost, focusMax, focusNextCap, nextCapFloor, capLevel, focusOpen, keyCap, bossTimer, canAscend, soulsFor, isBoss, atDoor, power, forgeCost, forgeBlock, stashMax, soulsLeft, talentCost, canRespec, lookOf, inventory, compareItem, findItem, setCounts, activeSets, tierNow, PET_IDS, petName, petText, petNeed, activePet, eggReady, sessionsToEgg, statBulkPlan, focusBulkPlan, nextMilestone, combatForecast, focusForFast, petFx } from './engine.js';
 import { getSprite, getHero, getPet, petIcon, iconInfo, PAL, hexA, SET_COLOR } from './sprites.js';
 import { ensureBounty, bountyStatus, bountyText } from './bounty.js';
-import { todayStr, restedPending } from '../logic.js';
+import { todayStr, restedPending, runningFast } from '../logic.js';
 import { AW, PAD, AH, HERO, FOE, mk, sceneFor, zoneOf, enemyKind, enemyName, isElite, traitLine, glow, hash } from './scene.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,12 +13,20 @@ const SLOT_NAME = { weapon: 'Weapon', armour: 'Armour', boots: 'Boots' }, STAT_N
 /* ---------- HTML ---------- */
 const statVal = (g, stat, lv) => { const h = heroStats({ ...g, stats: { ...g.stats, [stat]: lv } }); return stat === 'spd' ? `${h.spd.toFixed(2)}/s` : h[stat] < 100 ? h[stat].toFixed(1) : fmt(h[stat]); };   // a decimal under 100, so small gear gains show
 const spdMaxed = (g) => CONFIG.spd.base + CONFIG.spd.per * g.stats.spd >= CONFIG.spd.max;
+let buyMode = 1; // 1 | 10 | 'max'
+export const getBuyMode = () => buyMode;
+export function setBuyMode(mode) { buyMode = mode === 'max' ? 'max' : (Number(mode) === 10 ? 10 : 1); }
+const buyModeBar = () => `<div class="tw-bulk" role="radiogroup" aria-label="Upgrade buy amount">${[[1, '×1'], [10, '×10'], ['max', 'Max']].map(([m, l]) => `<button class="${buyMode === m ? 'on' : ''}" role="radio" aria-checked="${buyMode === m}" data-act="buyMode" data-mode="${m}">${l}</button>`).join('')}</div>`;
 const GL = { sweat: '&#9889;', focus: '&#9670;', souls: '&#10022;' };
-const btnTxt = (max, gl, cost) => max ? 'Max' : `<span aria-hidden="true">${GL[gl]}</span> ${fmt(cost)}`;
+const btnTxt = (max, gl, cost, count = 1) => max ? 'Max' : `${count > 1 ? `<span class="tw-bc">+${count}</span> ` : ''}<span aria-hidden="true">${GL[gl]}</span> ${fmt(cost)}`;
 function statParts(g, stat) {
-  const lv = g.stats[stat], max = stat === 'spd' && spdMaxed(g), cost = statCost(stat, lv);
-  return { cost, off: max || g.sweat < cost, main: `<div class="tw-nm">${STAT_NAME[stat]} <span class="tw-lv">Lv ${lv}</span></div><div class="tw-sub tnum">${statVal(g, stat, lv)}${max ? ' (max base)' : ` &rarr; ${statVal(g, stat, lv + 1)}`}</div>`,
-    label: max ? `${STAT_NAME[stat]} is at max level` : `Upgrade ${STAT_NAME[stat]} to level ${lv + 1} for ${cost} Sweat`, txt: btnTxt(max, 'sweat', cost) };
+  const lv = g.stats[stat], max = stat === 'spd' && spdMaxed(g);
+  const plan = statBulkPlan(g, stat, buyMode), n = plan.count || 1, cost = plan.cost;
+  const off = max || plan.count <= 0 || g.sweat < cost;
+  const ms = stat !== 'spd' ? nextMilestone(lv) : null;
+  const msHtml = ms ? `<span class="tw-ms" title="Every ${CONFIG.milestoneEvery} levels multiplies ${STAT_NAME[stat]} by ${ms.mult}×">${ms.away} to ×${ms.mult}</span>` : '';
+  return { cost, off, main: `<div class="tw-nm">${STAT_NAME[stat]} <span class="tw-lv">Lv ${lv}</span>${msHtml}</div><div class="tw-sub tnum">${statVal(g, stat, lv)}${max ? ' (max base)' : ` &rarr; ${statVal(g, stat, lv + n)}`}</div>`,
+    label: max ? `${STAT_NAME[stat]} is at max level` : `Upgrade ${STAT_NAME[stat]}${n > 1 ? ` by ${n}` : ''} to level ${lv + n} for ${cost} Sweat`, txt: btnTxt(max, 'sweat', cost, buyMode === 1 ? 1 : plan.count) };
 }
 function statRow(g, stat) {
   const p = statParts(g, stat);
@@ -199,9 +207,11 @@ function focusShown(g) { const open = FOCUS_ROWS.filter((r) => focusOpen(g, r[0]
 export const capNote = (g, id) => { const n = focusNextCap(g, id); return n ? `Max for now. Rises to ${n.max} at the floor ${n.floor} boss` : ''; };
 export const capLine = (g) => { const f = nextCapFloor(g); return f ? `Next cap raise: floor ${f} boss (+${Math.round(CONFIG.capPct * 100)}% max levels)` : 'All level caps raised'; };
 function focusParts(g, [id, nm, desc]) {
-  const lv = g.focusUp[id], mx = focusMax(g, id), max = lv >= mx, cost = max ? 0 : focusCost(id, lv), note = max ? capNote(g, id) : '';
-  return { cost, off: max || g.focus < cost, main: `<div class="tw-nm">${nm} <span class="tw-lv">Lv ${lv}/${mx}</span></div><div class="tw-sub">${desc(g)}</div>${note ? `<div class="tw-sub tw-capnote">${esc(note)}</div>` : ''}`,
-    label: max ? `${nm} is at max level${note ? `. ${note}` : ''}` : `Upgrade ${nm} to level ${lv + 1} for ${cost} Focus`, txt: btnTxt(max, 'focus', cost),
+  const lv = g.focusUp[id], mx = focusMax(g, id), max = lv >= mx, note = max ? capNote(g, id) : '';
+  const plan = focusBulkPlan(g, id, buyMode), n = plan.count || 1, cost = max ? 0 : plan.cost;
+  const off = max || plan.count <= 0 || g.focus < cost;
+  return { cost, off, main: `<div class="tw-nm">${nm} <span class="tw-lv">Lv ${lv}/${mx}</span></div><div class="tw-sub">${desc(g)}</div>${note ? `<div class="tw-sub tw-capnote">${esc(note)}</div>` : ''}`,
+    label: max ? `${nm} is at max level${note ? `. ${note}` : ''}` : `Upgrade ${nm}${n > 1 ? ` by ${n}` : ''} to level ${lv + n} for ${cost} Focus`, txt: btnTxt(max, 'focus', cost, buyMode === 1 ? 1 : plan.count),
     row: `${nm}, level ${lv} of ${mx}. ${desc(g)}${note ? `. ${note}` : ''}` };
 }
 function focusRow(g, row) {
@@ -298,24 +308,43 @@ export function canvasLabel(g) {
   if (atDoor(g)) return `${zoneOf(g.floor).name}, floor ${g.floor}: your hero waits at the closed door of ${who}${pn}. Train to earn a boss key.`;
   return `${zoneOf(g.floor).name}, floor ${g.floor}: your hero fights ${who}${pn}. ${traitLine(g.floor)}`;
 }
+export function telemetryHtml(g) {
+  const cf = combatForecast(g, g.floor);
+  const dpsTxt = cf.dps > 0 ? (cf.dps < 100 ? cf.dps.toFixed(1) : fmt(cf.dps)) : '0';
+  const ttkTxt = isFinite(cf.t) ? `${cf.t.toFixed(1)}s` : '—';
+  const cls = cf.status === 'win' ? 'ok' : cf.status === 'door' ? 'wait' : 'warn';
+  return `<div class="tw-tele-item"><span class="tw-tele-k">DPS</span><b class="tnum">${dpsTxt}</b></div>
+    <div class="tw-tele-item"><span class="tw-tele-k">${cf.enemy.boss ? 'TTK / Timer' : 'TTK'}</span><b class="tnum">${ttkTxt}${cf.enemy.boss ? ` / ${Math.round(cf.timer)}s` : ''}</b></div>
+    <div class="tw-tele-hint ${cls}">${esc(cf.hint)}</div>`;
+}
+function fastSynHtml(state, g) {
+  const run = runningFast(state); if (!run) return '';
+  const hrs = Math.max(0, (Date.now() - new Date(run.start)) / 3.6e6);
+  const minH = (state.settings && state.settings.fastMinHours) || 12;
+  const owl = 1 + (petFx(g).focus || 0);
+  const nowFocus = Math.round(focusForFast(hrs, minH) * owl);
+  const goalFocus = Math.round(focusForFast(run.goalHours, minH) * owl);
+  const msg = nowFocus > 0 ? `Fasting ${Math.floor(hrs)}h: +${nowFocus} Focus ready (${goalFocus} at ${run.goalHours}h goal)` : `Fasting ${Math.floor(hrs)}h / ${minH}h min: +${goalFocus} Focus at ${run.goalHours}h goal`;
+  return `<p class="tw-fastsyn" role="status"><span aria-hidden="true">&#9670;</span> ${esc(msg)}</p>`;
+}
 export function viewTower(state) {
   const g = ensureGame(state); ensureBounty(state);
   const cur = (ic, nm, key, v) => `<div class="tw-cur" role="group" data-twg="${key}" aria-label="${nm} ${Math.round(v)}"><span class="tw-ci" aria-hidden="true">${ic}</span><b class="tnum" data-tw="${key}" aria-hidden="true">${fmt(v)}</b><span aria-hidden="true">${nm}</span></div>`;
   const asc = g.tokens > 0 ? `<div class="section"><h2 class="title">Ascend</h2><div class="note tw-asc"><h3>Ascend token &times;${g.tokens}</h3><p>Reset to floor 1 for <b>+${soulsFor(g)} souls</b> (from floor ${g.runMax}). Souls are spent in the Soul tree and kept forever. Your best gear item and any locked items stay. Other slots and unlocked stash items reset. Stats, Focus upgrades and currencies stay.</p>
     <button class="btn sm" data-act="ascend" data-tw-asc ${canAscend(g) ? '' : 'disabled'}>Ascend</button>${canAscend(g) ? '' : `<p class="small muted" style="margin:8px 0 0">Reach floor ${CONFIG.ascendMinFloor} first. You are at ${g.runMax}.</p>`}</div></div>` : '';
-  return `<div class="section"><div class="tw-battle"><div class="tw-badge tnum" id="tw-badge">${badgeText(g)}</div><canvas id="tw-canvas" role="img" data-act="heroTap" aria-label="${esc(canvasLabel(g))}"></canvas><div class="tw-live" id="tw-live" role="status" aria-live="polite"></div></div>
-    <p class="tw-trait" id="tw-trait">${esc(traitLine(g.floor))}</p><p class="tw-wait" id="tw-wait" ${atDoor(g) ? '' : 'hidden'}>${WAIT_TXT}</p>
+  return `<div class="tw-layout"><div class="tw-col-main"><div class="section"><div class="tw-battle"><div class="tw-badge tnum" id="tw-badge">${badgeText(g)}</div><canvas id="tw-canvas" role="img" data-act="heroTap" aria-label="${esc(canvasLabel(g))}"></canvas><div class="tw-live" id="tw-live" role="status" aria-live="polite"></div></div>
+    <p class="tw-trait" id="tw-trait">${esc(traitLine(g.floor))}</p><div class="tw-tele" id="tw-tele">${telemetryHtml(g)}</div><p class="tw-wait" id="tw-wait" ${atDoor(g) ? '' : 'hidden'}>${WAIT_TXT}</p>
     <div id="tw-away">${awayHtml(g.away)}</div>
     <div class="tw-curs">${cur('&#9889;', 'Sweat', 'sweat', g.sweat)}${cur('&#9670;', 'Focus', 'focus', g.focus)}${cur('&#10022;', 'Souls', 'souls', soulsLeft(g))}</div>
-    ${restedPending(state, todayStr()) ? `<p class="tw-rested" role="status"><span aria-hidden="true">&#9790;</span> Rested: +${Math.round(CONFIG.restedBonus * 100)}% Sweat on your next session</p>` : ''}</div>
+    ${restedPending(state, todayStr()) ? `<p class="tw-rested" role="status"><span aria-hidden="true">&#9790;</span> Rested: +${Math.round(CONFIG.restedBonus * 100)}% Sweat on your next session</p>` : ''}${fastSynHtml(state, g)}</div>
   <div class="section"><h2 class="title">Weekly bounty</h2><div class="tw-card" id="tw-bounty">${bountyHtml(state)}</div></div>
-  <div class="section"><h2 class="title">Hero</h2><div class="tw-card">${['atk', 'hp', 'spd'].map((s) => statRow(g, s)).join('')}</div></div>
-  <div class="section"><h2 class="title">Pets</h2><div class="tw-card" id="tw-pets" data-sig="${esc(JSON.stringify(g.pets))}">${petsHtml(g)}</div></div>
-  <div class="section"><h2 class="title">Gear</h2><div class="tw-card" id="tw-gear">${gearHtml(g)}</div></div>
-  <div class="section"><h2 class="title">Focus upgrades</h2>${capLineHtml(g)}<div class="tw-card" id="tw-focus" data-sig="${focusShown(g).sig}">${focusHtml(g)}</div><p class="small muted tw-note">Spend Focus on the Forge too: tap a gear slot above. Beating a boss for the first time can unlock more upgrades.</p></div>
+  <div class="section"><div class="tw-sec-head"><h2 class="title">Hero</h2>${buyModeBar()}</div><div class="tw-card">${['atk', 'hp', 'spd'].map((s) => statRow(g, s)).join('')}</div></div>
+  <div class="section"><h2 class="title">Pets</h2><div class="tw-card" id="tw-pets" data-sig="${esc(JSON.stringify(g.pets))}">${petsHtml(g)}</div></div></div>
+  <div class="tw-col-side"><div class="section"><h2 class="title">Gear</h2><div class="tw-card" id="tw-gear">${gearHtml(g)}</div></div>
+  <div class="section"><div class="tw-sec-head"><h2 class="title">Focus upgrades</h2>${buyModeBar()}</div>${capLineHtml(g)}<div class="tw-card" id="tw-focus" data-sig="${focusShown(g).sig}">${focusHtml(g)}</div><p class="small muted tw-note">Spend Focus on the Forge too: tap a gear slot above. Beating a boss for the first time can unlock more upgrades.</p></div>
   <div class="section"><h2 class="title">Soul tree</h2><div class="tw-card" id="tw-souls">${TALENTS.map((k) => talentRow(g, k)).join('')}${respecRow(g)}</div></div>
   ${asc}
-  <div class="section"><h2 class="title">How you earn</h2><div class="tw-card tw-how"><p><b><span aria-hidden="true">&#9889;</span> Sweat</b> from training. Full session 100, minimum day 40, times your streak bonus (up to &times;1.5). Only 2 sessions a day pay, the 2nd half.</p><p><b>&#9889; Bonus</b> level-up +300 and an Ascend token, new best +100.</p><p><b>&#9670; Focus</b> from fasts that reach your &ldquo;counts after&rdquo; hours: 30, plus 5 for each extra hour, up to 80.</p><p><b>Weekly bounty</b> a goal for the week from your real training. Claim it for a chest with a rare or better item and a boss key, until the Monday after it ends.</p><p><b>Pets</b> every ${CONFIG.pets.every} sessions lays an egg (you hold up to ${CONFIG.pets.maxEggs}). Each fasting hour warms the first egg, and it hatches at ${CONFIG.pets.need} hours. Your active pet grows from fasts and sessions and gives a bonus.</p><p><b>Gear sets</b> each move has a 3 piece set. Level up that move in real life to get a piece. Wear 2 or 3 pieces for bonuses. <b>Rest days</b> you plan in Settings keep your streak, and the next session after one earns Rested (+10% Sweat).</p><p><b><span aria-hidden="true">&#128273;</span> Boss keys</b> from training: 1 for each session (the first 2 a day, minimum days count) and 1 more for a level-up. A boss needs a key. You hold up to ${CONFIG.keyCap}, and a lost boss fight keeps its key.</p><p><b>&#10022; Souls</b> from ascending, spent on talents. Missed days cost nothing. The hero keeps climbing.</p></div></div>`;
+  <div class="section"><h2 class="title">How you earn</h2><div class="tw-card tw-how"><p><b><span aria-hidden="true">&#9889;</span> Sweat</b> from training. Full session ${CONFIG.sessionSweat}, minimum day ${CONFIG.minimumSweat}, times your streak bonus (up to &times;${1 + CONFIG.streakStep * CONFIG.streakCap}). Only ${CONFIG.dailyLimit} sessions a day pay, the 2nd half.</p><p><b>&#9889; Bonus</b> level-up +${CONFIG.levelUpSweat} and an Ascend token, new best +${CONFIG.pbSweat}.</p><p><b>&#9670; Focus</b> from fasts that reach your &ldquo;counts after&rdquo; hours: ${CONFIG.focusBase}, plus ${CONFIG.focusPerHour} for each extra hour, up to ${CONFIG.focusCap}. Boss kills also pay Focus (&lceil;floor &times; ${CONFIG.bossFocus}&rceil;).</p><p><b>Weekly bounty</b> a goal for the week from your real training. Claim it for a chest with a rare or better item and a boss key, until the Monday after it ends.</p><p><b>Pets</b> every ${CONFIG.pets.every} sessions lays an egg (you hold up to ${CONFIG.pets.maxEggs}). Each fasting hour warms the first egg, and it hatches at ${CONFIG.pets.need} hours. Your active pet grows from fasts and sessions and gives a bonus.</p><p><b>Gear sets</b> each move has a 3 piece set. Level up that move in real life to get a piece. Wear 2 or 3 pieces for bonuses. <b>Rest days</b> you plan in Settings keep your streak, and the next session after one earns Rested (+${Math.round(CONFIG.restedBonus * 100)}% Sweat).</p><p><b><span aria-hidden="true">&#128273;</span> Boss keys</b> from training: 1 for each session (the first ${CONFIG.dailyLimit} a day, minimum days count) and 1 more for a level-up. A boss needs a key. You hold up to ${CONFIG.keyCap}, and a lost boss fight keeps its key.</p><p><b>&#10022; Souls</b> from ascending, spent on talents. Missed days cost nothing. The hero keeps climbing.</p></div></div></div></div>`;
 }
 
 const R = (x, c, X, Y, w, h) => { x.fillStyle = c; x.fillRect(X, Y, w, h); };
@@ -373,14 +402,21 @@ export function mountTower(state, save, opts = {}) {
   const [art, a] = mk(AW + 2 * PAD, AH), ctx = cv.getContext('2d');
   const rm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const m = M = { state, g, save, cv, ctx, art, a, scene: sceneFor(g.floor), rm, raf: 0, floor: g.floor, spawnT: now - 1000, S: null, key: '', hi: 0, fi: 0, hl: 0, fl: 0, lastProg: 0, eb: newBar(), hb: newBar(), down: 0, hLunge: -1e9, fLunge: -1e9, hFlash: -1e9, fFlash: -1e9, floats: [], lastSave: now, lastUi: 0, drawn: 0, vis: true, io: null, gearSig: '', cw: 0, ch: 0, live: opts.live ? { floor: opts.live, done: false } : null, tone: opts.tone || null, freeze: 0, shake: -1e9, msgAt: 0, loot: null };
-  m.onVis = () => { if (document.visibilityState === 'hidden') { try { save(state); m.lastSave = Date.now(); } catch (e) { /* ignore */ } } };
+  const loop = () => { if (M !== m) return; m.raf = requestAnimationFrame(loop); tick(m); };
+  m.onVis = () => {
+    if (document.visibilityState === 'hidden') {
+      cancelAnimationFrame(m.raf); m.raf = 0;
+      try { save(state); m.lastSave = Date.now(); } catch (e) { /* ignore */ }
+    } else if (M === m && !m.raf) {
+      m.raf = requestAnimationFrame(loop);
+    }
+  };
   document.addEventListener('visibilitychange', m.onVis);
   if (g.away) { g.away = null; try { save(state); } catch (e) { /* ignore */ } }   // the banner shows once
   if (!g.lastTick) g.lastTick = now;
   if ('IntersectionObserver' in window) { m.io = new IntersectionObserver((es) => { const v = es[es.length - 1].isIntersecting; if (v && !m.vis) m.drawn = 0; m.vis = v; }); m.io.observe(cv); }   // no painting while the canvas is off screen
   paint(m, now);
-  const loop = () => { m.raf = requestAnimationFrame(loop); tick(m); };
-  m.raf = requestAnimationFrame(loop);
+  if (document.visibilityState !== 'hidden') m.raf = requestAnimationFrame(loop);
 }
 function tick(m) {
   const { g } = m, now = Date.now();
@@ -428,6 +464,8 @@ export function refreshTowerUi(state) {
   const pe = document.getElementById('tw-pets'), ps = JSON.stringify(g.pets);
   if (pe && pe.dataset.sig !== ps) { const fo = document.activeElement, key = fo && pe.contains(fo) && fo.dataset ? [fo.dataset.act, fo.dataset.id] : null; pe.dataset.sig = ps; pe.innerHTML = petsHtml(g); if (key) { const b = [...pe.querySelectorAll('[data-act]')].find((x) => x.dataset.act === key[0] && x.dataset.id === key[1] && !x.disabled) || pe.querySelector(`[data-act="${key[0]}"]:not([disabled])`); if (b) b.focus({ preventScroll: true }); } }
   const ge = document.getElementById('tw-gear'), gs = JSON.stringify([g.gear, g.stash.length, stashMax(g)]); if (ge && ge.dataset.sig !== gs) { ge.dataset.sig = gs; ge.innerHTML = gearHtml(g); }
+  const te = document.getElementById('tw-tele'); if (te) { const th = telemetryHtml(g); if (te.innerHTML !== th) te.innerHTML = th; }
+  document.querySelectorAll('.tw-bulk button').forEach((b) => { const on = String(buyMode) === b.dataset.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
 }
 function updateUi(m, now) {
   const { g } = m; m.lastUi = now;

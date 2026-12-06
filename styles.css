@@ -1,20 +1,22 @@
 :root{
-  --bg:#fff; --card:#f5f5f7; --text:#111; --muted:#6e6e73; --line:#eee;
-  --surface:#fff; --pill-shadow:0 4px 18px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.06);
-  --inner:#eceef0; --btn:#111; --btn-text:#fff; --cell:#ececef; --track:#e9e9ec;
-  --green:#2EAA4F; --purple:#8A5CF6; --orange:#E08A00; --frozen:#9ED0FF; --amber:#FF9F0A; --restday:#E9C46A;
+  --bg:#f8f9fb; --card:#ffffff; --text:#111318; --muted:#636770; --line:#e9ecf0; --border:rgba(17,19,24,.07);
+  --surface:#ffffff; --pill-shadow:0 8px 24px rgba(17,19,24,.10),0 0 0 1px rgba(17,19,24,.06),inset 0 1px 0 rgba(255,255,255,.7);
+  --card-shadow:0 1px 2px rgba(17,19,24,.03),0 0 0 1px var(--border);
+  --inner:#eceff3; --btn:#111318; --btn-text:#ffffff; --cell:#eceff3; --track:#e4e7ec;
+  --green:#2EAA4F; --purple:#7C4DFF; --orange:#E08A00; --frozen:#9ED0FF; --amber:#FF9F0A; --restday:#E9C46A;
   /* text-safe variants (>=4.5:1 on their backgrounds); bright tokens above are for fills only */
-  --green-text:#1F7A38; --purple-text:#6D3FE0; --orange-text:#A35F00; --red-text:#D70015; --blue-text:#0A5FB8;
+  --green-text:#1F7A38; --purple-text:#6236D6; --orange-text:#A35F00; --red-text:#D70015; --blue-text:#0A5FB8;
   --pill-o:#FFF3E0; --pill-g:#E8F7EC; --pill-p:#F1EBFF; --pill-b:#E6F1FF; --rest:#E8F1FB; --work:#C2410C;
-  --tab-bg:rgba(255,255,255,.82); --overlay:rgba(0,0,0,.35);
+  --tab-bg:rgba(255,255,255,.84); --overlay:rgba(11,12,15,.42);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#000; --card:#1c1c1e; --text:#f5f5f7; --muted:#a1a1a6; --line:#2c2c2e;
-    --surface:#1c1c1e; --pill-shadow:0 4px 18px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.1);
-    --inner:#3a3a3c; --btn:#f5f5f7; --btn-text:#111; --cell:#262628; --track:#2c2c2e;
-    --tab-bg:rgba(28,28,30,.8); --overlay:rgba(0,0,0,.6);
+    --bg:#0b0c0f; --card:#15171c; --text:#f3f4f6; --muted:#9a9fa8; --line:#23262e; --border:rgba(255,255,255,.07);
+    --surface:#1a1d24; --pill-shadow:0 10px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.08);
+    --card-shadow:0 2px 10px rgba(0,0,0,.22),0 0 0 1px var(--border);
+    --inner:#262a34; --btn:#f3f4f6; --btn-text:#0b0c0f; --cell:#20232b; --track:#272b35;
+    --tab-bg:rgba(21,23,28,.82); --overlay:rgba(0,0,0,.65);
     --green-text:#32D74B; --purple-text:#B69CFF; --orange-text:#FFB340; --red-text:#FF6B62; --blue-text:#64B5FF;
     --restday:#8A6D1F;
     --pill-o:#3d2a08; --pill-g:#0f3018; --pill-p:#2b2150; --pill-b:#102f4d; --rest:#0b1b2c; --work:#9A3412;
@@ -582,3 +584,92 @@ body.fv-lock{overflow:hidden}
 .sgreps .sep{color:var(--muted);font-weight:400}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .line.calnote{color:var(--orange-text);font-weight:600}
+
+/* ---------- 100x upgrade: tactile polish, telemetry, bulk-buy, fast timeline, EMOM ring, milestones & desktop bento ---------- */
+.hero,.ringcard,.note,.fastchip,.tw-card,.tw-cur,.heat,.recap,.reps,.tcard,.stat,.chart,.cell,.keychip,.bountyline{box-shadow:var(--card-shadow)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue-text);outline-offset:2px}
+#tabbar button{position:relative;transition:background .2s cubic-bezier(.16,1,.3,1),color .2s,transform .12s}
+#tabbar button:active{transform:scale(.95)}
+.tab-dot{position:absolute;top:6px;right:14px;width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 2px var(--surface)}
+
+/* Today reward preview chips */
+.rewbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.rewchip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--inner);color:var(--text);font-size:0.735rem;font-weight:650}
+.rewchip.rested{background:var(--pill-o);color:var(--orange-text)}
+.hero .rewbar + .btn.block{margin-top:12px}
+
+/* Tower telemetry, bulk-buy, milestones, fast synergy */
+.tw-tele{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:8px 2px 0;padding:8px 12px;border-radius:14px;background:var(--card);box-shadow:var(--card-shadow);font-size:0.765rem}
+.tw-tele-item{display:flex;align-items:baseline;gap:5px}
+.tw-tele-k{color:var(--muted);font-weight:600}
+.tw-tele-hint{margin-left:auto;font-weight:650;font-size:0.735rem}
+.tw-tele-hint.ok{color:var(--green-text)}
+.tw-tele-hint.warn{color:var(--orange-text)}
+.tw-tele-hint.wait{color:var(--blue-text)}
+.tw-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.tw-sec-head h2.title{margin:0}
+.tw-bulk{display:inline-flex;background:var(--inner);border-radius:10px;padding:2px;gap:2px}
+.tw-bulk button{padding:5px 10px;min-height:30px;border-radius:8px;font-size:0.735rem;font-weight:700;color:var(--muted);transition:background .15s,color .15s}
+.tw-bulk button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tw-bc{opacity:.85;font-weight:700}
+.tw-ms{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--pill-o);color:var(--orange-text);font-size:0.647rem;font-weight:700;vertical-align:1px}
+.tw-fastsyn{display:flex;align-items:center;gap:6px;margin:10px 0 0;padding:7px 12px;border-radius:12px;background:var(--pill-p);color:var(--purple-text);font-size:0.765rem;font-weight:650}
+
+/* Fast timeline, hydration, backdate chips */
+.fast-meta-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.fast-syn-pill{padding:7px 12px;border-radius:999px;background:var(--pill-p);color:var(--purple-text);font-size:0.765rem;font-weight:650}
+.water-pill{display:inline-flex;align-items:center;gap:8px;padding:4px 8px 4px 12px;border-radius:999px;background:var(--card);box-shadow:var(--card-shadow)}
+.water-pill .wbtn{width:30px;height:30px;border-radius:50%;background:var(--inner);font-weight:700;display:grid;place-items:center;transition:transform .1s}
+.water-pill .wbtn:active{transform:scale(.92)}
+.water-pill .wbtn:disabled{opacity:.35;cursor:default}
+.stage-next{margin-top:6px;font-size:0.794rem;color:var(--purple-text)}
+.backdate{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+.bd-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chip.sm{padding:6px 11px;font-size:0.765rem}
+.ftimeline{background:var(--card);border-radius:20px;padding:10px 14px;box-shadow:var(--card-shadow)}
+.ft-step{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);opacity:.62;transition:opacity .2s}
+.ft-step:last-child{border-bottom:0}
+.ft-step.on,.ft-step.cur{opacity:1}
+.ft-dot{flex:none;width:30px;height:30px;border-radius:50%;background:var(--inner);color:var(--muted);font-size:0.68rem;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.ft-step.on .ft-dot{background:var(--pill-g);color:var(--green-text)}
+.ft-step.cur .ft-dot{background:var(--purple);color:#fff}
+.ft-nm{font-weight:650;font-size:0.882rem}
+.ft-h{font-size:0.735rem;color:var(--muted);font-weight:600;margin-left:4px}
+.ft-d{font-size:0.765rem;color:var(--muted);margin-top:2px;line-height:1.35}
+.mood-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--inner);color:var(--muted);font-size:0.68rem;font-weight:600}
+
+/* EMOM circular countdown ring & quick rep chips */
+.emom-ring-wrap{position:relative;width:184px;height:184px;margin:6px auto}
+.emom-ring-wrap svg{width:184px;height:184px;transform:rotate(-90deg)}
+#overlay.work .emom-ring-wrap .track{stroke:rgba(255,255,255,.22)}
+.emom-ring-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.emom-ring-in .phaselabel{font-size:1.15rem;letter-spacing:.04em;text-transform:uppercase;opacity:.9}
+.emom-ring-in .timer{font-size:2.9rem;margin:0}
+.qreps{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.qrep{padding:7px 11px;min-height:36px;border-radius:999px;background:var(--card);font-size:0.794rem;font-weight:650;transition:transform .1s}
+.qrep:active{transform:scale(.95)}
+
+/* Progress Milestones grid */
+.ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:359px){.ms-grid{grid-template-columns:1fr}}
+.ms-card{background:var(--card);border-radius:16px;padding:12px;box-shadow:var(--card-shadow)}
+.ms-card.done{border:1px solid color-mix(in srgb,var(--green) 45%,transparent)}
+.ms-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.ms-nm{font-weight:700;font-size:0.85rem}
+.ms-val{font-size:0.72rem;font-weight:700;color:var(--muted);white-space:nowrap}
+.ms-card.done .ms-val{color:var(--green-text)}
+.ms-desc{font-size:0.72rem;color:var(--muted);margin-top:2px;line-height:1.3}
+.ms-card .tw-prog{height:6px;margin:8px 0 0}
+
+/* Reduced-motion safety */
+@media (prefers-reduced-motion:reduce){
+  .tapstart,.celebrate,.evcard{animation:none!important}
+  #tabbar button,.tw-prog i,.btn,.qrep,.water-pill .wbtn{transition:none!important}
+}
+
+/* Responsive desktop 2-column bento layout (keeps phone < 900px strictly single-column) */
+@media (min-width:900px){
+  #app{max-width:980px;padding-left:28px;padding-right:28px}
+  .bento-2,.tw-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:24px;align-items:start}
+  .bento-main>.section:first-child,.bento-side>.section:first-child,.tw-col-main>.section:first-child,.tw-col-side>.section:first-child{margin-top:8px}
+}
