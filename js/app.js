@@ -1,10 +1,10 @@
-import { DAYS, MOVES, MOVE_NOUNS, FAST_PRESETS, FAST_STAGES, WORK_SEC_CHOICES, DEFAULT_WORK_SEC } from './data.js';
+import { DAYS, MOVES, MOVE_NOUNS, FAST_PRESETS, FAST_STAGES, WORK_SEC_CHOICES, DEFAULT_WORK_SEC, DAY_WARMUPS } from './data.js';
 import { isGuidePending } from './form/pending.js';
 import {
   todayStr, addDays, defaultState, sessionPlan, placeFromCalibration, applyCalibration, finishSession,
   trainingDates, fastingDates, computeStreak, heatmap, runningFast, startFast, endFast, editFast,
   deleteFast, deleteSession, fastStage, nextFastStage, addFastWater, fastStats, moveTrend, moveProgress, recentEvents, growthOffer,
-  acceptGrowth, dismissGrowth, barUnlockDue, setPullupBar, backupDue, markBackedUp, rangeOf, moveSeries, repTotals, sessionTotals, restFn, setRestDays, MAX_REST_DAYS, monthOf
+  acceptGrowth, dismissGrowth, barUnlockDue, setPullupBar, backupDue, markBackedUp, rangeOf, moveSeries, repTotals, sessionTotals, restFn, setRestDays, MAX_REST_DAYS, monthOf, weeklySetCounts
 } from './logic.js';
 import { load, save, exportJSON, importJSON, normalise, STORAGE_KEY, saveLive, loadLive, clearLive, liveInfo } from './store.js';
 import { migrate } from './logic.js';
@@ -168,7 +168,7 @@ function renderChrome() {
 // Running-fast accessory: glass pill above the tab bar on Today and Progress (hidden on Fast and under the session overlay).
 const pillText = (ms) => { const m = Math.floor(Math.max(0, ms) / 60000); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
 function renderPill() {
-  const p = $('#fastpill'), run = runningFast(state), show = !!run && !sess && tab !== 'fast';
+  const p = $('#fastpill'), run = runningFast(state), show = !!run && !sess && tab !== 'fast' && tab !== 'today';
   p.hidden = !show; document.body.classList.toggle('has-pill', show);
   if (!show) return;
   p.innerHTML = `${I.moon}<span class="tnum" data-pill-elapsed>${pillText(Date.now() - new Date(run.start))}</span><span class="goal">of ${+run.goalHours}h</span>`;
@@ -504,11 +504,11 @@ function recentSessionsCard() {
   return `<div class="section"><h2 class="title">Recent sessions</h2><div class="card-list">${rows}</div></div>`;
 }
 function viewFitness() {
-  const mp = moveProgress(state), today = todayStr(), plan = sessionPlan(state);
+  const mp = moveProgress(state), today = todayStr(), plan = sessionPlan(state), wk = weeklySetCounts(state, today);
   const done = computeStreak(trainingDates(state), today).doneToday;
   const nextBar = `<div class="section"><button class="fit-next-bar" data-act="startSession"><div><div class="fn-k">${done ? 'DONE TODAY · TRAIN AGAIN' : 'NEXT IN ROTATION'}</div><div class="fn-t">${esc(plan.dayName)} &middot; EMOM ${plan.minutes}</div></div><span class="fn-cta">Start &rsaquo;</span></button></div>`;
-  const left = `${nextBar}<div class="section"><h2 class="title">Levels</h2><div class="card-list">
-    ${mp.map((m) => { const hasGuide = !isGuidePending(m.moveId, m.level), mastered = m.idx === m.levelsTotal - 1 && m.frac === 1; return `<div class="lvl${lvlAttrs(m)}><div class="top"><span class="nm">${esc(m.name)}${hasGuide ? '<span class="lvl-form-tag" aria-hidden="true">Form &rsaquo;</span>' : ''}</span><span class="tg tnum">${mastered ? '<span class="mastered">Mastered</span> ' : ''}Target ${m.target}/${m.range[1]}${m.unit === 'sec' ? 's' : ''}</span></div>
+  const left = `${nextBar}<div class="section"><div class="tw-sec-head"><h2 class="title">Levels</h2><span class="small muted tnum">7d target: 4+ sets</span></div><div class="card-list">
+    ${mp.map((m) => { const hasGuide = !isGuidePending(m.moveId, m.level), mastered = m.idx === m.levelsTotal - 1 && m.frac === 1, w = wk[m.moveId] || { sets: 0, target: 4, met: false }; return `<div class="lvl${lvlAttrs(m)}><div class="top"><span class="nm">${esc(m.name)}${hasGuide ? '<span class="lvl-form-tag" aria-hidden="true">Form &rsaquo;</span>' : ''}</span><span class="tg tnum"><span class="wk-pill${w.met ? ' met' : ''}" title="Working sets in last 7 days">${w.sets}/${w.target} sets</span> ${mastered ? '<span class="mastered">Mastered</span> ' : ''}Target ${m.target}/${m.range[1]}${m.unit === 'sec' ? 's' : ''}</span></div>
     <div class="ln">Level ${m.level + 1} of ${m.levelsTotal} &middot; ${esc(m.levelName)}${m.best ? ` &middot; best ${m.best}` : ''}</div>${m.capped ? `<div class="fit">Max ${m.range[1]} (fits ${workSecOf()} s work)</div>` : ''}<div class="ladder${mastered ? ' done' : ''}" aria-hidden="true">${ladder(m)}</div></div>`; }).join('')}</div></div>`;
   const right = `${repCard(today)}
   <div class="section"><h2 class="title">Progress by move</h2><p class="chartsum">Your place on each ladder. Steps up are level-ups.</p><div class="trends">${moveTrend(state, today, 8).map(trendCard).join('')}</div></div>
@@ -581,7 +581,7 @@ function viewProgress() {
 }
 
 /* ---------- sheets ---------- */
-function toggle(on, act) { return `<button class="toggle ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-act="${act}"></button>`; }
+function toggle(on, id, label) { return `<input type="checkbox" switch class="ios-switch" data-change="${id}" aria-label="${esc(label)}"${on ? ' checked' : ''}>`; }
 function sheetHtml() {
   if (!sheet) return '';
   const s = state.settings;
@@ -594,8 +594,8 @@ function sheetHtml() {
       <div class="field"><label for="swork">Work time each minute</label><select id="swork" data-change="workSec">${WORK_SEC_CHOICES.map((w) => `<option value="${w}" ${w === workSecOf() ? 'selected' : ''}>${w} s work &middot; ${60 - w} s rest</option>`).join('')}</select></div>
       <div class="field restf"><label id="rdl">Rest days</label><p class="small muted">Pick up to ${MAX_REST_DAYS}. On a rest day your training streak is safe. Training on one still counts.</p>
         <div class="restchips" role="group" aria-labelledby="rdl">${DOW.map((d, i) => { const on = (s.restDays || []).includes(i), full = !on && (s.restDays || []).length >= MAX_REST_DAYS; return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="restDay" data-d="${i}" ${full ? 'disabled' : ''}>${d}</button>`; }).join('')}</div></div>
-      <div class="field"><label>Sound</label>${toggle(s.soundOn, 'toggleSound')}</div>
-      <div class="field"><label>I have a pull-up bar</label>${toggle(s.pullupBar, 'toggleBar')}</div>
+      <div class="field"><label>Sound</label>${toggle(s.soundOn, 'toggleSound', 'Sound')}</div>
+      <div class="field"><label>I have a pull-up bar</label>${toggle(s.pullupBar, 'toggleBar', 'I have a pull-up bar')}</div>
       <div class="set-grp">Fasting</div>
       <div class="field"><label for="sfmin">Fast counts after</label><select id="sfmin" data-change="fastMin">${hoursOpts(s.fastMinHours, [8, 10, 12, 13, 14, 16])}</select></div>
       <div class="field"><label for="sfgoal">Default fast goal</label><select id="sfgoal" data-change="fastGoal">${hoursOpts(s.fastGoalHours, [...new Set([12, 13, 14, 16, 18, 20, 24, s.fastGoalHours])].sort((a, b) => a - b))}</select></div>
@@ -845,10 +845,13 @@ function renderSession() {
       bot = `<button class="btn block" data-act="calibOk">Continue</button>`;
     }
   } else if (s.phase === 'ready') {
-    mid = `<div class="kicker">${s.minimum ? 'Minimum day' : 'Ready'}</div><div class="mname">${p.minutes} minutes</div>
-      <div class="lname">${p.moves.map((m) => esc(m.name)).join(' &middot; ')}</div>
+    const prep = DAY_WARMUPS[p.dayId] || DAY_WARMUPS.full;
+    const readyRows = p.moves.map((m) => `<div class="ready-row"><span>${esc(m.levelName)} ${formChip(m.moveId, m.level, m.levelName)}</span><span class="tnum muted">${m.target}${m.unit === 'sec' ? 's' : ' reps'}${m.perSide ? '/side' : ''}</span></div>`).join('');
+    mid = `<div class="kicker">${s.minimum ? 'Minimum day' : 'Pre-flight'}</div><div class="mname">${esc(p.dayName)} &middot; ${p.minutes} min</div>
+      <div class="prep-box">${esc(prep)}</div>
+      <div class="ready-list">${readyRows}</div>
       <button class="tapstart" data-act="beginRun">Tap to start</button>
-      <div class="cue">Each minute: ${p.workSec} s max effort, then ${60 - p.workSec} s rest. Log your reps in the rest.</div>
+      <div class="cue">Each minute: ${p.workSec} s controlled effort, ${60 - p.workSec} s rest.</div>
       ${s.wlOk === false ? '<div class="warn" style="align-self:center">Keep your screen on manually.</div>' : ''}`;
   } else if (s.phase === 'run') {
     const slot = p.slots[s.idx], pm = p.moves.find((m) => m.moveId === slot.moveId);
@@ -1219,6 +1222,8 @@ const changes = {
   fastMin: (el) => commit(withSettings(state, { fastMinHours: Number(el.value) })),
   fastGoal: (el) => commit(withSettings(state, { fastGoalHours: Number(el.value) })),
   workSec: (el) => commit(withSettings(state, { workSec: Number(el.value) })),
+  toggleSound: (el) => commit(withSettings(state, { soundOn: !!el.checked })),
+  toggleBar: (el) => commit(setPullupBar(state, !!el.checked)),
   fastStart: (el) => {
     const run = runningFast(state); if (!run || !el.value) return;
     const iso = fromLocalInput(el.value);
