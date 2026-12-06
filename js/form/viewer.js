@@ -3,6 +3,7 @@
 import { MOVES } from '../data.js';
 import { DISCLAIMER } from './cues-common.js';
 import { isGuidePending } from './pending.js';
+import { getFormMedia } from './media.js';
 import { fk, fkFull, samplePose, qrot, qmul, vsub, vlen, vangle } from './skeleton.js';
 
 const FIG_LIFT = 0.02;   // figure is lifted so the mitten hands rest on the floor plane (foot soles reach 2 cm below the heel points)
@@ -60,9 +61,10 @@ function buildShell() {
   <div class="fv-sheet" role="dialog" aria-modal="true" aria-labelledby="fv-title" tabindex="-1">
     <div class="fv-top"><div class="fv-grab" aria-hidden="true"></div>
       <div class="fv-head"><div class="fv-kicker" id="fv-kicker"></div><button class="fv-x" data-fv="close" aria-label="Close form guide">${ICON_X}</button></div></div>
-    <div class="fv-stage"><canvas class="fv-canvas" role="img" aria-label=""></canvas><div class="fv-msg" id="fv-msg">Loading 3D view...</div>
+    <div class="fv-stage"><canvas class="fv-canvas" role="img" aria-label=""></canvas><div class="fv-media" id="fv-media" hidden></div><div class="fv-msg" id="fv-msg">Loading 3D view...</div>
       <div class="fv-frame" aria-hidden="true"></div>
       <div class="fv-labels" id="fv-labels" aria-hidden="true" hidden></div>
+      <div class="fv-mode" id="fv-mode" role="group" aria-label="View mode" hidden><button class="fv-tg" data-fv="mode" data-mode="media" aria-pressed="true">studio</button><button class="fv-tg" data-fv="mode" data-mode="3d" aria-pressed="false">3d</button></div>
       <div class="fv-ov fv-tools" role="group" aria-label="Camera and display options">${['front', 'side', 'back', 'top'].map((v) => `<button class="fv-tg" data-fv="view" data-view="${v}" aria-pressed="false">${v}</button>`).join('')}<button class="fv-tg" data-fv="focus" aria-pressed="true">muscles</button><button class="fv-tg" data-fv="wire" aria-pressed="false">wire</button><button class="fv-tg" data-fv="names" aria-pressed="false">names</button><button class="fv-tg" data-fv="path" aria-pressed="false">path</button></div>
       <div class="fv-ov fv-ttl" aria-hidden="true"><div class="fv-ttl-h" id="fv-ttl-h"></div><div class="fv-ttl-c" id="fv-ttl-c"></div></div>
       <div class="fv-ov fv-ro" id="fv-ro" aria-hidden="true"></div>
@@ -85,6 +87,7 @@ function buildShell() {
     else if (a === 'play') setPlaying(!S.playing);
     else if (a === 'speed') setSpeed(Number(b.dataset.speed));
     else if (a === 'jump') jumpCheckpoint(b.dataset.jump);
+    else if (a === 'mode') setMode(b.dataset.mode);
     else if (a === 'view') goView(b.dataset.view);
     else if (a === 'reset') goView('default');
     else if (a === 'wire' || a === 'names' || a === 'path' || a === 'focus') setToggle(a, !S[a]);
@@ -93,7 +96,12 @@ function buildShell() {
     else if (a === 'level') selectLevel(Number(b.dataset.level));
   });
   const scrub = root.querySelector('#fv-scrub'); let was = false;
-  on(scrub, 'input', () => { if (!S.scrubbing) { S.scrubbing = true; was = S.playing; setPlaying(false); } const lv = curLevel(); if (lv) { S.t = (scrub.value / 1000) * lv.duration; drawFrame(); } });
+  on(scrub, 'input', () => {
+    if (!S.scrubbing) { S.scrubbing = true; was = S.playing; setPlaying(false); }
+    const vid = activeVideo();
+    if (vid && vid.duration) { vid.currentTime = (scrub.value / 1000) * vid.duration; return; }
+    const lv = curLevel(); if (lv) { S.t = (scrub.value / 1000) * lv.duration; drawFrame(); }
+  });
   on(scrub, 'change', () => { S.scrubbing = false; if (was) setPlaying(true); });
   // Scrolling the notes shrinks the 3D stage so more text fits. Hysteresis stops it flickering at the edge.
   const body = root.querySelector('#fv-body');
@@ -113,16 +121,51 @@ function buildShell() {
 
 const curMeta = () => MOVES[S.moveId].levels[S.level];
 const curLevel = () => (S.poses && S.poses[S.level]) || null;
+const curMedia = () => getFormMedia(S.moveId, S.level);
+const activeVideo = () => (S && S.mode === 'media' ? S.root.querySelector('#fv-media video') : null);
+
+function syncMediaStage() {
+  const r = S.root, stage = r.querySelector('.fv-stage'), box = r.querySelector('#fv-media'), modeEl = r.querySelector('#fv-mode'), ctrl = r.querySelector('#fv-ctrl');
+  const m = curMedia(), lv = curLevel();
+  const isMedia = !!m && S.mode === 'media';
+  stage.classList.toggle('is-media', isMedia);
+  modeEl.hidden = !m;
+  modeEl.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
+  if (isMedia) {
+    box.hidden = false;
+    if (m.type === 'video') {
+      box.innerHTML = `<video class="fv-vid" src="${esc(m.src)}" loop muted playsinline ${S.playing ? 'autoplay' : ''}></video>`;
+      const v = box.querySelector('video');
+      if (v) { v.playbackRate = S.speed; v.addEventListener('timeupdate', () => { const sc = r.querySelector('#fv-scrub'); if (sc && !S.scrubbing && v.duration) sc.value = Math.round((v.currentTime / v.duration) * 1000); }); }
+      ctrl.hidden = false;
+    } else {
+      box.innerHTML = `<img class="fv-img" src="${esc(m.src)}" alt="${esc(curMeta().name)} form guide">`;
+      ctrl.hidden = true;
+    }
+  } else {
+    box.hidden = true;
+    box.innerHTML = '';
+    ctrl.hidden = !lv;
+  }
+}
+function setMode(mode) {
+  if (!curMedia() && mode === 'media') return;
+  S.mode = mode;
+  syncMediaStage();
+  syncControls();
+  if (mode === '3d' && S.ready) { rebuildLevelScene(); drawFrame(); }
+}
 
 function selectLevel(i, first) {
   S.level = i; S.t = 0; S.wrongIdx = null; clearWrong();
+  S.mode = curMedia() ? 'media' : '3d';
   const meta = curMeta(), lv = curLevel(), move = MOVES[S.moveId];
   S.root.querySelector('#fv-kicker').textContent = `Form guide · ${move.name}`;
   const canvas = S.root.querySelector('canvas');
   canvas.setAttribute('aria-label', lv ? `3D figure doing ${meta.name}. ${lv.cues.movement.join(' ')}` : `3D figure for ${meta.name} is not available yet.`);
   S.root.querySelector('.fv-sheet').setAttribute('aria-label', `Form guide: ${meta.name}`);
-  S.root.querySelector('#fv-ctrl').hidden = !lv;
   buildChrome();
+  syncMediaStage();
   if (S.reduced && lv) S.t = lv.keyT || 0;
   renderBody();
   syncControls();
@@ -155,9 +198,25 @@ function syncControls() {
   const p = r.querySelector('[data-fv="play"]'); p.innerHTML = S.playing ? ICON_PAUSE : ICON_PLAY; p.setAttribute('aria-label', S.playing ? 'Pause' : 'Play');
   r.querySelectorAll('[data-fv="speed"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === S.speed)));
 }
-function setPlaying(v) { S.playing = v; syncControls(); }
-function setSpeed(v) { S.speed = v; syncControls(); }
+function setPlaying(v) {
+  S.playing = v;
+  const vid = activeVideo();
+  if (vid) { if (v) vid.play().catch(() => {}); else vid.pause(); }
+  syncControls();
+}
+function setSpeed(v) {
+  S.speed = v;
+  const vid = activeVideo();
+  if (vid) vid.playbackRate = v;
+  syncControls();
+}
 function jumpCheckpoint(which) {
+  const vid = activeVideo(), m = curMedia();
+  if (vid && m) {
+    setPlaying(false);
+    vid.currentTime = which === 'bot' ? (m.botT ?? (vid.duration || 0) * 0.5) : (m.topT ?? 0);
+    return;
+  }
   const lv = curLevel(); if (!lv) return;
   setPlaying(false);
   S.t = which === 'bot' ? (S.tBot ?? lv.keyT ?? 0) : (S.tTop ?? 0);
@@ -184,6 +243,7 @@ function clearWrong() {
 }
 function showMistake(i) {
   const lv = curLevel(); if (!lv || lv.textOnly) return;
+  if (S.mode === 'media') setMode('3d');
   if (S.wrongIdx === i) { clearWrong(); return; }
   const m = lv.cues.mistakes[i]; if (!m) return;
   clearWrong();
