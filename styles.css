@@ -1,29 +1,26 @@
 :root{
-  --bg:#E6E6DF; --card:#F4F4EE; --text:#111214; --muted:#5E6168; --line:#DCDCD4; --border:rgba(17,18,20,.10);
-  --surface:#F4F4EE; --pill-shadow:0 8px 24px rgba(17,18,20,.10),0 0 0 1px rgba(17,18,20,.08),inset 0 1px 0 rgba(255,255,255,.75);
-  --card-shadow:0 0 0 1px var(--border);
-  --inner:#E4E4DC; --btn:#141517; --btn-text:#F5F5F0; --cell:#DFDFD7; --track:#D8D8D0;
-  --bone:#EAEAE4; --bone-ink:#111214; --bone-muted:#575A60; --bone-line:rgba(17,18,20,.11);
-  --green:#2A9D54; --purple:#5B8FB9; --orange:#E05A3B; --frozen:#8CC4F5; --amber:#E8B87D; --restday:#D6B76C;
+  --bg:#F5F6F8; --card:#FFFFFF; --text:#111318; --muted:#5F6470; --line:#E7E9EE; --border:rgba(17,19,24,.08);
+  --surface:#FFFFFF; --pill-shadow:0 8px 24px rgba(17,19,24,.08),0 0 0 1px rgba(17,19,24,.07);
+  --card-shadow:0 1px 2px rgba(17,19,24,.03),0 0 0 1px var(--border);
+  --inner:#EEF0F4; --btn:#111318; --btn-text:#FFFFFF; --cell:#EAEDF2; --track:#E2E5EC;
+  --green:#229954; --purple:#4F7CAC; --orange:#D95D39; --frozen:#7EB8F0; --amber:#D99B26; --restday:#C9A652;
   /* text-safe variants (>=4.5:1 on their backgrounds); bright tokens above are for fills only */
-  --green-text:#1B6E3A; --purple-text:#2A628F; --orange-text:#B83B1F; --red-text:#C9242B; --blue-text:#165EB8;
-  --pill-o:#F9E5DE; --pill-g:#DFEFE4; --pill-p:#DFEAF3; --pill-b:#DCE9F9; --rest:#E4ECF6; --work:#B83B1F;
-  --tab-bg:rgba(244,244,238,.86); --overlay:rgba(11,12,14,.52);
+  --green-text:#18733D; --purple-text:#2E5E91; --orange-text:#B54322; --red-text:#C9242B; --blue-text:#165EB8;
+  --pill-o:#FBECE7; --pill-g:#E6F5EC; --pill-p:#E8F0F8; --pill-b:#E5F0FC; --rest:#E6EFF9; --work:#B54322;
+  --tab-bg:rgba(255,255,255,.88); --overlay:rgba(11,13,18,.48);
   --font:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
-  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#0B0C0E; --card:#111317; --text:#F5F5F4; --muted:#8A8F99; --line:#1E2127; --border:rgba(255,255,255,.08);
-    --surface:#14161B; --pill-shadow:0 12px 32px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.11),inset 0 1px 0 rgba(255,255,255,.08);
+    --bg:#0D0F12; --card:#15181E; --text:#F2F4F8; --muted:#8B92A0; --line:#222630; --border:rgba(255,255,255,.075);
+    --surface:#181C23; --pill-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.06);
     --card-shadow:0 0 0 1px var(--border);
-    --inner:#1C1F26; --btn:#F5F5F4; --btn-text:#0B0C0E; --cell:#181B21; --track:#20242C;
-    --bone:#EAEAE4; --bone-ink:#111214; --bone-muted:#55585E; --bone-line:rgba(17,18,20,.12);
-    --tab-bg:rgba(17,19,23,.82); --overlay:rgba(0,0,0,.72);
-    --green-text:#4AD47A; --purple-text:#8AC2EB; --orange-text:#FF8466; --red-text:#FF6B62; --blue-text:#6BB2FF;
+    --inner:#1E222B; --btn:#F2F4F8; --btn-text:#0D0F12; --cell:#1B1F27; --track:#232833;
+    --tab-bg:rgba(21,24,30,.86); --overlay:rgba(0,0,0,.68);
+    --green-text:#4AD47A; --purple-text:#7BB2E8; --orange-text:#F28B6B; --red-text:#FF6B62; --blue-text:#6BB2FF;
     --restday:#9C7E32;
-    --pill-o:#2F1B15; --pill-g:#10291A; --pill-p:#152533; --pill-b:#12243A; --rest:#0D1A2B; --work:#A33118;
+    --pill-o:rgba(242,139,107,.14); --pill-g:rgba(74,212,122,.14); --pill-p:rgba(123,178,232,.14); --pill-b:rgba(107,178,255,.14); --rest:#0D1A2B; --work:#A33118;
   }
 }
 /* Dynamic Type: 16px fallback first; Apple browsers then take the user's text size. 1rem = 17px body. */
@@ -678,58 +675,57 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   .bento-main>.section:first-child,.bento-side>.section:first-child,.tw-col-main>.section:first-child,.tw-col-side>.section:first-child{margin-top:8px}
 }
 
-/* ---------- Inspora editorial overhaul (data-security-ui + pond-water-effects) ---------- */
-.wordmark{font-family:var(--serif);font-size:1.95rem;font-weight:400;letter-spacing:-.02em;line-height:1}
-h2.title{font-family:var(--serif);font-size:1.62rem;font-weight:400;letter-spacing:-.02em;line-height:1.1}
-.big .num{font-family:var(--serif);font-size:2.55rem;font-weight:400;letter-spacing:-.03em}
-.mid .elapsed{font-family:var(--serif);font-size:clamp(1.75rem,7.5vw,2.35rem);font-weight:400;letter-spacing:-.02em}
-.kicker,.tw-tele-k,.tw-lk,.cl{font-family:var(--mono);font-size:0.64rem;letter-spacing:.09em;text-transform:uppercase}
+/* ---------- Unified 2-font (Plus Jakarta Sans + JetBrains Mono) editorial-precision UI ---------- */
+.wordmark{font-family:var(--font);font-size:1.32rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+h2.title{font-family:var(--font);font-size:1.08rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.big .num{font-family:var(--mono);font-size:2rem;font-weight:700;letter-spacing:-.04em}
+.mid .elapsed{font-family:var(--mono);font-size:clamp(1.65rem,7vw,2.15rem);font-weight:700;letter-spacing:-.03em}
+.kicker,.tw-tele-k,.tw-lk,.cl{font-family:var(--mono);font-size:0.64rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 
-/* Edge-pinned micro-eyebrow header (VAULTLINE · V4.2 rhythm) */
-.card-eye{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.625rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.card-eye.bone-eye{border-bottom-color:var(--bone-line);color:var(--bone-muted)}
-.card-eye.bone-eye span:first-child{color:#C94224;font-weight:700}
+/* Edge-pinned micro-eyebrow header */
+.card-eye{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:9px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.64rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 
-/* Bone-white focal Hero Card with curved cobalt-to-vermilion ambient horizon glow */
-.hero-bone{position:relative;overflow:hidden;background:var(--bone);color:var(--bone-ink);border-radius:18px;padding:18px 18px 20px;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 18px 40px -20px rgba(0,0,0,.55)}
-.hero-bone::after{content:"";position:absolute;left:-18%;right:-18%;bottom:-44%;height:68%;pointer-events:none;z-index:0;
-  background:radial-gradient(ellipse 65% 58% at 24% 85%,rgba(27,123,255,.46),transparent 68%),
-             radial-gradient(ellipse 68% 62% at 76% 90%,rgba(242,84,48,.52),transparent 70%),
-             radial-gradient(ellipse 50% 42% at 50% 96%,rgba(255,255,255,.72),transparent 65%);
-  filter:blur(20px)}
-.hero-bone>*{position:relative;z-index:1}
-.hero-bone .rtitle{font-family:var(--serif);font-size:2.05rem;font-weight:400;letter-spacing:-.025em;line-height:1.05;color:var(--bone-ink);margin:0 0 6px}
-.hero-bone .line,.hero-bone .muted,.hero-bone .sub,.hero-bone .sd,.hero-bone .est,.hero-bone .cs{color:var(--bone-muted)}
-.hero-bone .sl{font-family:var(--serif);font-size:1.55rem;font-weight:400;color:var(--bone-ink)}
-.hero-bone .btn{background:#141517;color:#F5F5F0}
-.hero-bone .link{color:#141517}
-.hero-bone .rewchip{background:rgba(20,21,23,.08);color:var(--bone-ink);font-family:var(--mono);font-size:0.68rem}
-.hero-bone .rewchip.rested{background:rgba(224,90,59,.16);color:#B83B1F}
-.hero-bone .track{stroke:rgba(17,18,20,.14)}
-.hero-bone .fastring text{fill:var(--bone-muted);font-family:var(--mono)}
-.hero-bone .cell{background:rgba(255,255,255,.68);color:var(--bone-ink);box-shadow:0 0 0 1px rgba(17,18,20,.09)}
-.hero-bone .chip{background:rgba(20,21,23,.07);color:var(--bone-ink)}
-.hero-bone .chip.on{background:#141517;color:#F5F5F0}
-.hero-bone .water-pill{background:rgba(255,255,255,.76);color:var(--bone-ink);box-shadow:0 0 0 1px rgba(17,18,20,.1)}
-.hero-bone .water-pill .wbtn{background:rgba(17,18,20,.08);color:var(--bone-ink)}
-.hero-bone .fast-syn-pill{background:rgba(20,21,23,.08);color:var(--bone-ink);font-family:var(--mono);font-size:0.7rem}
-.hero-bone .stage-next{color:#C94224;font-weight:600}
-.hero-bone .donebar{background:rgba(27,110,58,.14);color:#1B6E3A}
-.hero-bone .poster{border-radius:12px;box-shadow:0 8px 18px -6px rgba(17,18,20,.28)}
-.hero-bone .poster.upper,.hero-bone .poster.push{background:linear-gradient(145deg,#E05A3B,#141517)}
-.hero-bone .poster.legs{background:linear-gradient(145deg,#2E6F78,#141517)}
-.hero-bone .poster.full,.hero-bone .poster.pull{background:linear-gradient(145deg,#1B7BFF,#141517)}
+/* Unified Hero Session & Fast Cards (cohesive surface + whisper-soft top accent wash) */
+.hero,.fast-hero{position:relative;overflow:hidden;background:var(--card);border-radius:18px;padding:18px;box-shadow:var(--card-shadow)}
+.hero::before,.fast-hero::before{content:"";position:absolute;inset:0 0 auto 0;height:96px;pointer-events:none;z-index:0}
+.hero.hero-legs::before{background:radial-gradient(ellipse 85% 90% at 15% 0%,rgba(46,158,136,.14),transparent 72%)}
+.hero.hero-upper::before,.hero.hero-push::before{background:radial-gradient(ellipse 85% 90% at 15% 0%,rgba(224,90,59,.14),transparent 72%)}
+.hero.hero-full::before,.hero.hero-pull::before{background:radial-gradient(ellipse 85% 90% at 15% 0%,rgba(91,143,185,.15),transparent 72%)}
+.fast-hero::before{background:radial-gradient(ellipse 85% 90% at 50% 0%,rgba(91,143,185,.15),transparent 72%)}
+.hero>*,.fast-hero>*{position:relative;z-index:1}
 
-/* Crisp hairline editorial geometry across obsidian cards */
+.hero-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hero-title{margin:0;font-size:1.6rem;font-weight:800;letter-spacing:-.03em;line-height:1.1;color:var(--text)}
+.hero-rew{font-family:var(--mono);font-size:0.72rem;font-weight:600;color:var(--muted)}
+.hero-sub{margin-top:6px;font-size:0.78rem;color:var(--muted)}
+.rest-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--pill-o);color:var(--orange-text);font-size:0.74rem;font-weight:650}
+.rest-pill .ic{width:13px;height:13px}
+
+/* Clean scannable exercise rows */
+.ex-list{margin-top:14px;border-top:1px solid var(--line)}
+.ex-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ex-row:last-child{border-bottom:0}
+.ex-nm{font-size:0.875rem;font-weight:550;color:var(--text);line-height:1.35;min-width:0}
+.ex-tg{flex:none;font-family:var(--mono);font-size:0.76rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.ex-cal{padding:8px 0 0;font-size:0.78rem;color:var(--orange-text);font-weight:600}
+
+/* Crisp, properly proportioned action buttons */
+.hero-acts{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}
+@media (max-width:359px){.hero-acts{grid-template-columns:1fr}}
+.hero-acts .btn{height:44px;padding:0 18px;border-radius:12px;font-size:0.875rem;font-weight:650;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.hero-acts .btn.soft{background:var(--inner);color:var(--text)}
+.hero .donebar{margin-top:14px;padding:11px;border-radius:12px;font-size:0.875rem}
+
+/* Cohesive obsidian/light card geometry */
 .ringcard,.note,.fastchip,.tw-card,.tw-cur,.heat,.recap,.reps,.tcard,.stat,.chart,.ftimeline,.ms-card,.tw-tele{border-radius:16px}
 .ringcard{padding:12px 12px 14px}
 .ringcard .card-eye{margin-bottom:8px;padding-bottom:6px}
-.demo-note{border:1px solid color-mix(in srgb,var(--orange) 42%,transparent)}
+.demo-note{border:1px solid color-mix(in srgb,var(--orange) 38%,transparent)}
 .demo-note .card-eye{margin-bottom:10px}
 
 /* Pond-water-effects translucent dark glass pills over the Tower pixel diorama */
-.tw-battle{border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 16px 36px -18px rgba(0,0,0,.7)}
-.tw-badge{background:rgba(14,16,20,.64);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);font-family:var(--mono);font-size:0.68rem;letter-spacing:.03em;padding:5px 11px}
+.tw-battle{border-radius:16px;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 14px 30px -18px rgba(0,0,0,.65)}
+.tw-badge{background:rgba(14,16,20,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);font-family:var(--mono);font-size:0.68rem;letter-spacing:.03em;padding:5px 11px}
 .tw-loot,.tw-lose{background:rgba(14,16,20,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16)}
 .tw-tele{font-family:var(--mono);font-size:0.72rem}
 .tw-tele-hint{font-family:var(--font)}

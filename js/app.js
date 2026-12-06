@@ -179,21 +179,23 @@ function renderPill() {
 function sessionHero(done) {
   const plan = sessionPlan(state);
   const nCal = plan.moves.filter((m) => m.needsCalibration).length;
-  const lines = plan.moves.map((m) => `<div class="line">${I.bolt}<span>${esc(m.levelName)}${m.needsCalibration ? '' : ' &middot; ' + m.target + (m.unit === 'sec' ? ' sec' : ' reps') + (m.perSide ? ' each side' : '')}</span></div>`).join('')
-    + (nCal ? `<div class="line calnote">${nCal === plan.moves.length ? 'First session: you do a test set of each move.' : `First you do a test set of ${nCal === 1 ? 'the new move' : `${nCal} new moves`}.`}</div>` : '');
-  const rest = !done && restFn(state.settings)(todayStr());   // a planned rest day with no training: the streak is safe, Start stays
+  const rows = plan.moves.map((m) => {
+    const amt = m.needsCalibration ? 'Test set' : `${m.target}${m.unit === 'sec' ? 's' : ' reps'}${m.perSide ? ' / side' : ''}`;
+    return `<div class="ex-row"><span class="ex-nm">${esc(m.levelName)}</span><span class="ex-tg tnum">${esc(amt)}</span></div>`;
+  }).join('')
+    + (nCal ? `<div class="ex-cal">${nCal === plan.moves.length ? 'First session: you do a test set of each move.' : `First you do a test set of ${nCal === 1 ? 'the new move' : `${nCal} new moves`}.`}</div>` : '');
+  const rest = !done && restFn(state.settings)(todayStr());
   const prev = sessionRewardPreview(state, false);
-  const rewardBar = !prev.capped
-    ? `<div class="rewbar" aria-label="Estimated Tower reward">${prev.sweat > 0 ? `<span class="rewchip tnum">+${prev.sweat} Sweat</span>` : ''}${prev.keys > 0 ? `<span class="rewchip">+${prev.keys} Boss key</span>` : ''}${prev.rested ? '<span class="rewchip rested">Rested +10%</span>' : ''}</div>`
+  const rewLine = !prev.capped && (prev.sweat > 0 || prev.keys > 0)
+    ? `<span class="hero-rew tnum">${[prev.sweat > 0 ? `+${prev.sweat} Sweat` : '', prev.keys > 0 ? `+${prev.keys} key` : '', prev.rested ? 'Rested +10%' : ''].filter(Boolean).join(' &middot; ')}</span>`
     : '';
   const buttons = done
-    ? `<div class="donebar">Done today &#10003;</div>${rewardBar}<div class="sub-actions"><button class="link" data-act="startSession">Train again</button><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`
-    : `${rewardBar}<button class="btn block" data-act="startSession">Start</button><div class="sub-actions"><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`;
-  return `<div class="section"><h2 class="title">Today's session</h2>
-   <div class="hero hero-bone"><div class="card-eye bone-eye"><span>NEXT IN ROTATION</span><span>EMOM ${plan.minutes} &middot; ${plan.workSec}S/${60 - plan.workSec}S</span></div>
-    <div class="rowcard"><div class="poster ${esc(plan.dayId)}">${esc((dayShort[plan.dayId] || plan.dayName).toUpperCase())}</div>
-    <div class="rowbody"><div class="rtitle">${esc(plan.dayName)}</div>
-    <div class="line">${I.clock}<span>${plan.minutes} min &middot; ${plan.workSec} s work, ${60 - plan.workSec} s rest</span></div>${lines}</div></div>${rest ? `<div class="restnote">${I.moon}<span>Rest day: your streak is safe</span></div>` : ''}${buttons}</div></div>`;
+    ? `<div class="donebar">Done today &#10003;</div><div class="hero-acts"><button class="btn soft" data-act="startSession">Train again</button><button class="btn soft" data-act="startMin">Minimum (3 min)</button></div>`
+    : `<div class="hero-acts"><button class="btn primary" data-act="startSession">Start session</button><button class="btn soft" data-act="startMin">Minimum (3 min)</button></div>`;
+  return `<div class="section"><div class="hero hero-${esc(plan.dayId)}"><div class="card-eye"><span>TODAY'S SESSION</span><span>EMOM ${plan.minutes} &middot; ${plan.workSec}S / ${60 - plan.workSec}S</span></div>
+    <div class="hero-head"><h2 class="hero-title">${esc(plan.dayName)}</h2>${rest ? `<span class="rest-pill">${I.moon} Rest day</span>` : rewLine}</div>
+    ${rest && rewLine ? `<div class="hero-sub">Your streak is safe today &middot; ${rewLine}</div>` : ''}
+    <div class="ex-list">${rows}</div>${buttons}</div></div>`;
 }
 // 'Vanguard weapon (equipped)' for a set piece record
 const CONFIG_SETS = CONFIG.sets;
@@ -294,8 +296,8 @@ function viewFast() {
   const nowFocus = run ? Math.round(focusForFast(hrs, minH) * owl) : 0;
   const chips = pre.map((p) => `<button class="chip ${p.hours != null && p.hours === goal ? 'on' : ''}" data-act="preset" data-h="${p.hours ?? ''}">${esc(p.label)}</button>`).join('');
   const backChips = [['now', 'Now'], ['30m', '30m ago'], ['1h', '1h ago'], ['8pm', 'Last night 8pm']].map(([k, l]) => `<button class="chip sm ${fastBackdate === k ? 'on' : ''}" data-act="fastBackdate" data-bd="${k}">${l}</button>`).join('');
-  let left = `<div class="section"><div class="fast-hero hero-bone"><div class="card-eye bone-eye"><span>METABOLIC CLOCK</span><span>${run ? 'LIVE &middot; ' : ''}GOAL ${goal}H</span></div>
-    <div class="fastring">${ring({ r: 120, stroke: 14, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? '#1F7A38' : '#E05A3B', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
+  let left = `<div class="section"><div class="fast-hero"><div class="card-eye"><span>METABOLIC CLOCK</span><span>${run ? 'LIVE &middot; ' : ''}GOAL ${goal}H</span></div>
+    <div class="fastring">${ring({ r: 120, stroke: 12, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? 'var(--green)' : 'var(--purple)', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
     <div class="mid"><div class="elapsed tnum" data-fast-elapsed>${fmtClock(el)}</div><div class="sub" data-fast-sub>${run ? subText(hrs, goal) : `Goal ${goal} hours`}</div></div></div>`;
   if (run) {
     const water = Number.isFinite(run.water) ? run.water : 0;
