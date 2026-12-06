@@ -142,8 +142,9 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
   const rule = getRule(moveId);
   let tracker = new RepTracker(moveId);
   let smoother = createSmoother(0.38);
-  let stream = null, fileUrl = null, raf = 0, destroyed = false;
-  let facing = 'user', voiceOn = false, mirror = true, lastSpokenAt = 0, lastVideoTime = -1;
+  let stream = null, fileUrl = null, raf = 0, cdTimer = 0, destroyed = false;
+  let facing = 'user', voiceOn = false, mirror = true, armed = true, isClip = false, clipSpeed = 1;
+  let lastSpokenAt = 0, lastVideoTime = -1;
   let landmarker = null;
 
   rootEl.innerHTML = `
@@ -154,12 +155,12 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
           <button class="fv-tg" data-fc="voice" aria-pressed="false">voice</button>
           <button class="fv-tg" data-fc="flip" hidden>flip</button>
           <button class="fv-tg" data-fc="reset" hidden>reset</button>
-          <button class="fv-tg" data-fc="back">back to 3d</button>
         </div>
       </div>
       <div class="fc-stage">
         <video class="fc-vid" playsinline muted></video>
         <canvas class="fc-ov"></canvas>
+        <div class="fc-cd" id="fc-cd" hidden></div>
         <div class="fc-start" id="fc-start">
           <div class="fc-hint">${rule.cameraHint}</div>
           <div class="fc-btns">
@@ -170,12 +171,19 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
         </div>
         <div class="fc-status" id="fc-status" hidden></div>
       </div>
+      <div class="fc-clipctrl" id="fc-clipctrl" hidden>
+        <button class="fv-tg" data-fc="clip-play">pause</button>
+        <input class="fc-scrub" id="fc-scrub" type="range" min="0" max="1000" value="0" aria-label="Clip position">
+        <button class="fv-tg" data-fc="clip-speed" data-s="0.5" aria-pressed="false">0.5&times;</button>
+        <button class="fv-tg" data-fc="clip-speed" data-s="1" aria-pressed="true">1&times;</button>
+      </div>
       <div class="fc-hud" id="fc-hud" hidden>
         <div class="fc-stat"><span>REPS</span><b id="fc-reps">0</b></div>
         <div class="fc-stat"><span>PHASE</span><b id="fc-phase">READY</b></div>
         <div class="fc-stat"><span>${rule.primary[0]}</span><b id="fc-deg">--°</b></div>
         <div class="fc-stat"><span>SCORE</span><b id="fc-score">--</b></div>
       </div>
+      <div class="fc-report" id="fc-report" hidden></div>
       <div class="fc-cue" id="fc-cue" hidden>Position yourself in frame to begin</div>
     </div>`;
 
@@ -184,7 +192,12 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
   const ctx = cv.getContext('2d');
   const startBox = rootEl.querySelector('#fc-start');
   const statusEl = rootEl.querySelector('#fc-status');
+  const cdEl = rootEl.querySelector('#fc-cd');
+  const clipCtrl = rootEl.querySelector('#fc-clipctrl');
+  const clipPlayBtn = rootEl.querySelector('[data-fc="clip-play"]');
+  const clipScrub = rootEl.querySelector('#fc-scrub');
   const hudEl = rootEl.querySelector('#fc-hud');
+  const reportEl = rootEl.querySelector('#fc-report');
   const cueEl = rootEl.querySelector('#fc-cue');
   const flipBtn = rootEl.querySelector('[data-fc="flip"]');
   const resetBtn = rootEl.querySelector('[data-fc="reset"]');
@@ -195,9 +208,25 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
 
   const setStatus = (msg) => { statusEl.textContent = msg || ''; statusEl.hidden = !msg; };
 
+  function renderReport() {
+    const sum = tracker.summary();
+    if (!sum.reps) { reportEl.hidden = true; reportEl.innerHTML = ''; return; }
+    const pills = tracker.history.slice(-6).map((r) => {
+      const cls = r.score >= 85 ? 'good' : r.score >= 70 ? 'mid' : 'bad';
+      return `<span class="fc-pill ${cls}">R${r.rep} ${r.score}</span>`;
+    }).join('');
+    const fix = sum.topFix ? `<span class="fc-topfix">Fix: ${sum.topFix}</span>` : `<span class="fc-topfix">Avg ${sum.avgScore}/100 · solid set</span>`;
+    reportEl.innerHTML = `<div class="fc-pills">${pills}</div>${fix}`;
+    reportEl.hidden = false;
+  }
+
   function stopSource() {
     cancelAnimationFrame(raf);
-    raf = 0;
+    clearInterval(cdTimer);
+    raf = 0; cdTimer = 0;
+    cdEl.hidden = true;
+    clipCtrl.hidden = true;
+    isClip = false;
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
     if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = null; }
     vid.pause();
@@ -220,6 +249,32 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
     }
   }
 
+  function runCountdown() {
+    armed = false;
+    let n = 3;
+    cdEl.textContent = String(n);
+    cdEl.hidden = false;
+    cueEl.textContent = 'Step into position…';
+    if (voiceOn) speakCue('Get into position. 3');
+    clearInterval(cdTimer);
+    cdTimer = setInterval(() => {
+      if (destroyed) { clearInterval(cdTimer); return; }
+      n -= 1;
+      if (n > 0) {
+        cdEl.textContent = String(n);
+        if (voiceOn) speakCue(String(n));
+      } else {
+        clearInterval(cdTimer);
+        cdTimer = 0;
+        cdEl.textContent = 'GO';
+        if (voiceOn) speakCue('Go');
+        armed = true;
+        tracker.reset();
+        setTimeout(() => { if (!destroyed) cdEl.hidden = true; }, 450);
+      }
+    }, 1000);
+  }
+
   function startLoop() {
     const step = () => {
       if (destroyed) return;
@@ -229,6 +284,9 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
         cv.width = vid.videoWidth;
         cv.height = vid.videoHeight;
       }
+      if (isClip && vid.duration && !clipScrub.matches(':active')) {
+        clipScrub.value = String(Math.round((vid.currentTime / vid.duration) * 1000));
+      }
       if (vid.currentTime === lastVideoTime) return;
       lastVideoTime = vid.currentTime;
       try {
@@ -236,6 +294,12 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
         const lm = res && res.landmarks && res.landmarks[0];
         if (lm) {
           const sm = smoother(lm);
+          if (!armed) {
+            // Preview skeleton during 3s countdown without counting reps
+            const preview = new RepTracker(moveId).update(sm, performance.now());
+            drawOverlay(ctx, cv.width, cv.height, preview, mirror);
+            return;
+          }
           const out = tracker.update(sm, performance.now());
           drawOverlay(ctx, cv.width, cv.height, out, mirror);
           elReps.textContent = String(out.reps);
@@ -244,6 +308,7 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
           elScore.textContent = out.score != null ? `${out.score}` : '--';
           cueEl.textContent = out.cue;
           cueEl.classList.toggle('fault', out.faults.length > 0);
+          if (out.repCompleted) renderReport();
           if (voiceOn && (out.repCompleted || out.faults.length) && performance.now() - lastSpokenAt > 2600) {
             lastSpokenAt = performance.now();
             speakCue(out.cue);
@@ -262,6 +327,7 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
   async function startCamera() {
     stopSource();
     tracker.reset();
+    renderReport();
     smoother = createSmoother(0.38);
     mirror = facing === 'user';
     vid.classList.toggle('mirror', mirror);
@@ -278,6 +344,7 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
       vid.srcObject = stream;
       vid.loop = false;
       await vid.play();
+      runCountdown();
       startLoop();
     } catch (e) {
       setStatus(e && e.name === 'NotAllowedError' ? 'Camera permission denied. You can still upload a recorded clip.' : 'Camera unavailable — try uploading a recorded clip.');
@@ -289,10 +356,16 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
     if (!file) return;
     stopSource();
     tracker.reset();
+    renderReport();
     smoother = createSmoother(0.38);
     mirror = false;
+    armed = true;
+    isClip = true;
+    clipSpeed = 1;
     vid.classList.remove('mirror');
     startBox.hidden = true;
+    clipCtrl.hidden = false;
+    clipPlayBtn.textContent = 'pause';
     hudEl.hidden = false;
     cueEl.hidden = false;
     flipBtn.hidden = true;
@@ -303,6 +376,7 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
       fileUrl = URL.createObjectURL(file);
       vid.src = fileUrl;
       vid.loop = true;
+      vid.playbackRate = clipSpeed;
       await vid.play();
       startLoop();
     } catch {
@@ -318,13 +392,23 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
     if (a === 'back') onClose();
     else if (a === 'camera') startCamera();
     else if (a === 'flip') { facing = facing === 'user' ? 'environment' : 'user'; startCamera(); }
-    else if (a === 'reset') { tracker.reset(); elReps.textContent = '0'; elScore.textContent = '--'; cueEl.textContent = 'Reset — ready for next set'; }
+    else if (a === 'reset') { tracker.reset(); renderReport(); elReps.textContent = '0'; elScore.textContent = '--'; cueEl.textContent = 'Reset — ready for next set'; }
     else if (a === 'voice') { voiceOn = !voiceOn; b.setAttribute('aria-pressed', String(voiceOn)); }
+    else if (a === 'clip-play') {
+      if (vid.paused) { vid.play().catch(() => {}); clipPlayBtn.textContent = 'pause'; }
+      else { vid.pause(); clipPlayBtn.textContent = 'play'; }
+    } else if (a === 'clip-speed') {
+      clipSpeed = Number(b.dataset.s) || 1;
+      vid.playbackRate = clipSpeed;
+      rootEl.querySelectorAll('[data-fc="clip-speed"]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.s) === clipSpeed)));
+    }
   };
+  const onScrub = () => { if (vid.duration) vid.currentTime = (Number(clipScrub.value) / 1000) * vid.duration; };
   const fileIn = rootEl.querySelector('#fc-file');
   const onFile = () => startFile(fileIn.files && fileIn.files[0]);
 
   rootEl.addEventListener('click', onClick);
+  clipScrub.addEventListener('input', onScrub);
   fileIn.addEventListener('change', onFile);
 
   return {
@@ -332,6 +416,7 @@ export function mountChecker(rootEl, { moveId, moveName, onClose }) {
       destroyed = true;
       stopSource();
       rootEl.removeEventListener('click', onClick);
+      clipScrub.removeEventListener('input', onScrub);
       fileIn.removeEventListener('change', onFile);
       rootEl.innerHTML = '';
     },

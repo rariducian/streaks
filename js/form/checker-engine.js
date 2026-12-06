@@ -176,16 +176,31 @@ export function getRule(moveId) {
   return MOVE_RULES[moveId] || MOVE_RULES.squat;
 }
 
-/** Extract normalized metrics from 33 MediaPipe landmarks for a move. */
+export const MIN_VISIBILITY = 0.55;
+export const MIN_REP_MS = 350;
+
+/** Extract normalized metrics from 33 MediaPipe landmarks for a move, with a visibility framing gate. */
 export function extractMetrics(moveId, lm) {
   const rule = getRule(moveId);
   const side = pickBestSide(lm);
   const idx = SIDE_IDX[side];
   const pt = (k) => lm[idx[k]];
+  const req = [rule.primary[1], rule.primary[2], rule.primary[3]];
+  const inFrame = req.every((k) => {
+    const p = pt(k);
+    return p && ((p.visibility ?? 1) >= MIN_VISIBILITY) && p.x >= -0.05 && p.x <= 1.05 && p.y >= -0.05 && p.y <= 1.05;
+  });
+  if (!inFrame) return { side, idx, pt, rule, inFrame: false, primary: null, secondary: null, lean: null, heelRise: null };
   const primary = angle2D(pt(rule.primary[1]), pt(rule.primary[2]), pt(rule.primary[3]));
   const secondary = rule.secondary ? angle2D(pt(rule.secondary[1]), pt(rule.secondary[2]), pt(rule.secondary[3])) : null;
   const lean = leanFromVertical(pt('hip'), pt('sho'));
-  return { side, idx, pt, rule, primary, secondary, lean };
+  // Normalized heel rise for calf raises: positive when heel rises above toe level (image y increases downward)
+  let heelRise = null;
+  if (moveId === 'calf' && pt('kne') && pt('ank') && pt('heel') && pt('toe')) {
+    const shank = Math.hypot(pt('kne').x - pt('ank').x, pt('kne').y - pt('ank').y);
+    if (shank > 1e-4) heelRise = (pt('toe').y - pt('heel').y) / shank;
+  }
+  return { side, idx, pt, rule, inFrame: true, primary, secondary, lean, heelRise };
 }
 
 /** Stateful rep counter, phase detector, and per-rep form scorer. */
@@ -209,8 +224,8 @@ export class RepTracker {
   }
   update(lm, nowMs = Date.now()) {
     const m = extractMetrics(this.moveId, lm);
-    if (m.primary == null) {
-      return { ...m, reps: this.reps, phase: 'NO POSE', faults: [], cue: 'Step back so full body is visible', score: this.lastScore, history: this.history };
+    if (!m.inFrame || m.primary == null) {
+      return { ...m, reps: this.reps, phase: 'FRAME', faults: [], cue: 'Step back — full body not in frame', score: this.lastScore, history: this.history };
     }
     const { topDeg, botDeg, dir } = this.rule;
     const deg = m.primary;
@@ -238,7 +253,7 @@ export class RepTracker {
         } else if (deg > this.extremeDeg + 10) {
           this.phase = 'RISE';
         }
-        if (deg >= topDeg - 5 && this.extremeDeg <= botDeg + 18) {
+        if (deg >= topDeg - 5 && this.extremeDeg <= botDeg + 18 && nowMs - this.repStartMs >= MIN_REP_MS) {
           repCompleted = this._finishRep(nowMs, dir);
         } else if (deg >= topDeg - 2 && nowMs - this.repStartMs > 600) {
           // aborted half-rep
@@ -266,7 +281,7 @@ export class RepTracker {
         } else if (deg < this.extremeDeg - 10) {
           this.phase = 'LOWER';
         }
-        if (deg <= botDeg + 6 && this.extremeDeg >= topDeg - 18) {
+        if (deg <= botDeg + 6 && this.extremeDeg >= topDeg - 18 && nowMs - this.repStartMs >= MIN_REP_MS) {
           repCompleted = this._finishRep(nowMs, dir);
         }
       }

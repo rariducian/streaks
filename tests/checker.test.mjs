@@ -76,3 +76,19 @@ test('checker-engine: MOVE_RULES covers all 8 exercise ladders', () => {
     assert.ok(MOVE_RULES[id].cameraHint.length > 10);
   }
 });
+
+test('checker-engine: visibility gate blocks low-confidence framing and debounce blocks <350ms flickers', () => {
+  const tr = new RepTracker('squat');
+  // Low-visibility ankle (off-screen) must return FRAME and never count a rep
+  const cutOff = makeLandmarks({ [LM.L_ANK]: { x: 0.5, y: 0.99, visibility: 0.2 }, [LM.R_ANK]: { x: 0.5, y: 0.99, visibility: 0.2 } });
+  const r0 = tr.update(cutOff, 100);
+  assert.equal(r0.phase, 'FRAME');
+  assert.equal(r0.inFrame, false);
+  assert.match(r0.cue, /full body/i);
+
+  // Brief 120ms flicker down and back up must NOT count as a rep
+  tr.update(makeLandmarks(), 1000);
+  tr.update(makeLandmarks({ [LM.L_HIP]: { x: 0.40, y: 0.70 }, [LM.L_KNE]: { x: 0.58, y: 0.72 } }), 1050);
+  const r1 = tr.update(makeLandmarks(), 1120);
+  assert.equal(r1.reps, 0);
+});
