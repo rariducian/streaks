@@ -157,7 +157,7 @@ function hasTowerAlert() {
   return false;
 }
 function renderChrome() {
-  $('#header').innerHTML = `<div class="brand"><span class="avatar" aria-hidden="true">M</span><div class="wordmark">streaks&#10022;</div></div>
+  $('#header').innerHTML = `<div class="brand"><span class="qed-mark" aria-hidden="true"></span><div class="wordmark">streaks</div></div>
     <div class="pillbar"><button data-act="quick" aria-label="Quick log">${I.plus}</button><button data-act="settings" aria-label="Settings">${I.gear}</button></div>`;
   const alert = hasTowerAlert();
   const tabs = [['today', 'Today', I.today], ['fitness', 'Fitness', I.fitness], ['tower', 'Tower', I.tower], ['fast', 'Fast', I.fast], ['progress', 'Progress', I.progress]];
@@ -187,8 +187,8 @@ function sessionHero(done) {
     + (nCal ? `<div class="ex-cal">${nCal === plan.moves.length ? 'First session: you do a test set of each move.' : `First you do a test set of ${nCal === 1 ? 'the new move' : `${nCal} new moves`}.`}</div>` : '');
   const rest = !done && restFn(state.settings)(todayStr());
   const buttons = done
-    ? `<div class="donebar">Done today &#10003;</div><div class="hero-acts"><button class="btn sec" data-act="startSession">Train again</button><button class="btn soft" data-act="startMin">Minimum (3 min)</button></div>`
-    : `<div class="hero-acts"><button class="btn primary" data-act="startSession">Start session</button><button class="btn soft" data-act="startMin">Minimum (3 min)</button></div>`;
+    ? `<div class="donebar">Done today &#10003;</div><div class="hero-acts"><button class="btn sec" data-act="startSession">Train again</button><button class="btn soft" data-act="startMin">Minimum 3 min &rarr;</button></div>`
+    : `<div class="hero-acts"><button class="btn primary" data-act="startSession">Start session</button><button class="btn soft" data-act="startMin">Minimum 3 min &rarr;</button></div>`;
   return `<div class="section"><div class="hero"><div class="hero-head"><h2 class="hero-title">${esc(plan.dayName)}</h2>${rest ? `<span class="rest-pill">${I.moon} Rest day</span>` : `<span class="hero-rew tnum">${plan.minutes} min</span>`}</div>
     <div class="ex-list">${rows}</div>${buttons}</div></div>`;
 }
@@ -796,7 +796,7 @@ function markTouched(i) {
 const slotOf = (w) => (w === 'log' ? sess.idx : sess.idx - 1);
 function syncThemeColor(mode = null) {
   const dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  const col = mode === 'work' ? (dark ? '#A33118' : '#B54322') : mode === 'rest' ? (dark ? '#0D1A2B' : '#E6EFF9') : (dark ? '#0D0F12' : '#F5F6F8');
+  const col = mode === 'work' ? (dark ? '#A33118' : '#B54322') : mode === 'rest' ? (dark ? '#0D1A2B' : '#E6EFF9') : (dark ? '#111110' : '#F9F9F6');
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', col); });
 }
 // One tap to log a set that matched the pre-filled value (else only -/+ or typing would count it).
