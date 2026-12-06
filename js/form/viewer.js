@@ -231,50 +231,47 @@ function grain(ctx, w, h, dark, light, n, seed) {
 function woodTex(THREE, T, base, dark, light, seed) {
   return canvasTex(THREE, T, 128, 256, (ctx, w, h) => { ctx.fillStyle = base; ctx.fillRect(0, 0, w, h); grain(ctx, w, h, dark, light, 46, seed); });
 }
-function floorTex(THREE, T, W, D, fx, fz) { // planks run along x; rubber mat sized to the footprint. Drawn in a 213 px/m virtual frame, scaled to 512 px.
+function floorTex(THREE, T, W, D, fx, fz, dark) { // architectural studio slab + dashed training mat + 20 cm alignment ticks
   const vw = W * 213.33, vd = D * 213.33;
   return canvasTex(THREE, T, 512, 512, (ctx) => {
     ctx.scale(512 / vw, 512 / vd);
-    const r = rng(7), ph = 26, tones = ['#dcbd8e', '#d6b583', '#e0c395', '#d2b07c', '#dfc08f'];
-    for (let row = 0; row * ph < vd; row++) {
-      let x = -r() * 190;
-      while (x < vw) {
-        const len = 150 + r() * 90, y = row * ph;
-        ctx.save(); ctx.beginPath(); ctx.rect(x, y, len, ph); ctx.clip();
-        ctx.fillStyle = tones[(r() * tones.length) | 0]; ctx.fillRect(x, y, len, ph);
-        ctx.translate(x, y + ph); ctx.rotate(-Math.PI / 2); grain(ctx, ph, len, '#8a6030', '#f3dcae', 7, (row * 31 + x) | 0); ctx.restore();
-        ctx.strokeStyle = 'rgba(92,60,28,.5)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, len, ph);
-        x += len;
-      }
+    const r = rng(7);
+    // Matte architectural stone/paper deck
+    ctx.fillStyle = dark ? '#242422' : '#E6E5DF';
+    ctx.fillRect(0, 0, vw, vd);
+    for (let i = 0; i < 1600; i++) {
+      ctx.fillStyle = r() < 0.5 ? (dark ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.18)') : (dark ? 'rgba(0,0,0,.08)' : 'rgba(20,20,19,.04)');
+      ctx.fillRect(r() * vw, r() * vd, 1.8, 1.8);
     }
-    const mw = Math.min(vw - 40, (fx + 0.2) * 213.33), mh = Math.min(vd - 40, (fz + 0.2) * 213.33), mx = (vw - mw) / 2, my = (vd - mh) / 2;
-    ctx.save(); ctx.shadowColor = 'rgba(20,20,19,.28)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = '#262624'; ctx.fillRect(mx, my, mw, mh); ctx.restore();
-    ctx.fillStyle = '#262624'; ctx.fillRect(mx, my, mw, mh);
-    for (let i = 0; i < 1400; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.09)'; ctx.fillRect(mx + r() * mw, my + r() * mh, 1.5, 1.5); }
-    ctx.strokeStyle = 'rgba(242,242,238,.45)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeRect(mx + 8, my + 8, mw - 16, mh - 16); ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, vw - 3, vd - 3);   // edge highlight
+    // Subtle 20 cm architectural grid lines across the deck
+    const step = 0.2 * 213.33;
+    ctx.strokeStyle = dark ? 'rgba(242,242,238,.06)' : 'rgba(20,20,19,.06)';
+    ctx.lineWidth = 1;
+    for (let x = (vw / 2) % step; x < vw; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, vd); ctx.stroke(); }
+    for (let y = (vd / 2) % step; y < vd; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(vw, y); ctx.stroke(); }
+    // Minimalist charcoal training mat sized to the exercise footprint
+    const mw = Math.min(vw - 36, (fx + 0.24) * 213.33), mh = Math.min(vd - 36, (fz + 0.24) * 213.33), mx = (vw - mw) / 2, my = (vd - mh) / 2;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2; ctx.fillStyle = dark ? '#1A1A18' : '#2A2A28'; ctx.fillRect(mx, my, mw, mh); ctx.restore();
+    ctx.fillStyle = dark ? '#1A1A18' : '#2A2A28'; ctx.fillRect(mx, my, mw, mh);
+    for (let i = 0; i < 1200; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.07)'; ctx.fillRect(mx + r() * mw, my + r() * mh, 1.5, 1.5); }
+    // Dashed architectural perimeter & centre alignment crosshairs
+    ctx.strokeStyle = 'rgba(242,242,238,.36)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeRect(mx + 8, my + 8, mw - 16, mh - 16); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(242,242,238,.18)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(vw / 2 - 14, vd / 2); ctx.lineTo(vw / 2 + 14, vd / 2); ctx.moveTo(vw / 2, vd / 2 - 14); ctx.lineTo(vw / 2, vd / 2 + 14); ctx.stroke();
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(20,20,19,.14)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, vw - 2, vd - 2);
   });
 }
-function strataTex(THREE, T) { // 512 x 128 px = 2.4 m x 0.35 m: floorboard, joist band, concrete, soil, gravel
-  return canvasTex(THREE, T, 512, 128, (ctx, W) => {
-    const r = rng(11), L = [[0, 11], [11, 33], [44, 33], [77, 29], [106, 22]];
-    // floorboard
-    ctx.fillStyle = '#d9b985'; ctx.fillRect(0, 0, W, 11); ctx.save(); ctx.translate(0, 11); ctx.rotate(-Math.PI / 2); grain(ctx, 11, W, '#8a6030', '#f3dcae', 8, 3); ctx.restore();
-    // joist band: timber joists with dark gaps
-    ctx.fillStyle = '#3a2a1c'; ctx.fillRect(0, 11, W, 33);
-    for (let x = 6; x < W; x += 64) { ctx.fillStyle = '#b98d5a'; ctx.fillRect(x, 12, 40, 31); ctx.strokeStyle = 'rgba(80,50,20,.5)'; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.ellipse(x + 20, 27.5, k * 5, k * 4, 0, 0, 6.3); ctx.stroke(); } }
-    // concrete
-    ctx.fillStyle = '#a9acb4'; ctx.fillRect(0, 44, W, 33);
-    for (let i = 0; i < 700; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.18)' : 'rgba(40,44,60,.18)'; ctx.fillRect(r() * W, 44 + r() * 33, 1 + r() * 2, 1 + r() * 2); }
-    // soil
-    ctx.fillStyle = '#6b4a2f'; ctx.fillRect(0, 77, W, 29);
-    for (let i = 0; i < 600; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(30,18,8,.35)' : 'rgba(160,120,80,.3)'; ctx.fillRect(r() * W, 77 + r() * 29, 1 + r() * 3, 1 + r() * 2); }
-    // gravel
-    ctx.fillStyle = '#8b8d93'; ctx.fillRect(0, 106, W, 22);
-    for (let i = 0; i < 260; i++) { const g = 90 + r() * 110; ctx.fillStyle = `rgb(${g},${g - 4},${g + 6})`; ctx.beginPath(); ctx.ellipse(r() * W, 106 + r() * 22, 2 + r() * 4, 1.5 + r() * 2.5, 0, 0, 6.3); ctx.fill(); }
-    // layer seams, edge highlight
-    ctx.strokeStyle = 'rgba(20,14,8,.55)'; ctx.lineWidth = 1.2; for (const [y] of L.slice(1)) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(0, 0, W, 2);
+function strataTex(THREE, T, dark) { // monolithic architectural concrete plinth edge (clean QED slab, no soil/gravel)
+  return canvasTex(THREE, T, 512, 128, (ctx, W, H) => {
+    const r = rng(11);
+    ctx.fillStyle = dark ? '#2C2C29' : '#D3D2CC'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 1400; i++) {
+      ctx.fillStyle = r() < 0.5 ? (dark ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.18)') : (dark ? 'rgba(0,0,0,.10)' : 'rgba(20,20,19,.06)');
+      ctx.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2);
+    }
+    // Crisp architectural top bevel & subtle shadow line
+    ctx.fillStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.55)'; ctx.fillRect(0, 0, W, 3);
+    ctx.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(20,20,19,.16)'; ctx.fillRect(0, H - 4, W, 4);
   });
 }
 function stoneTex(THREE, T) { // dressed stone courses, ~1 m per tile
@@ -301,35 +298,83 @@ function steelTex(THREE, T) {
   return canvasTex(THREE, T, 64, 256, (ctx, w, h) => { ctx.fillStyle = '#b4b9c4'; ctx.fillRect(0, 0, w, h); grain(ctx, w, h, '#6d7380', '#ffffff', 60, 9); });
 }
 
-/* ---------- artist's wooden manikin ---------- */
+/* ---------- sculpted matte-clay athletic figure (human proportions, zero uncanny valley) ---------- */
 const rest = fk({ root: { pos: [0, 0.96, 0], rot: [0, 0, 0] }, joints: {} });
-// [from, to, radius at "from", radius at "to"]. Tapered, thicker at the proximal end. Hands and feet are separate shapes.
+// [from, to, r0, r1, kind] — organic muscle-belly profiles (quad, gastrocnemius, deltoid/bicep, forearm, neck)
 const BONES = [];
 for (const s of ['L', 'R']) BONES.push(
-  [`shoulder_${s}`, `elbow_${s}`, 0.046, 0.036], [`elbow_${s}`, `wrist_${s}`, 0.036, 0.027],
-  [`hip_${s}`, `knee_${s}`, 0.078, 0.054], [`knee_${s}`, `ankle_${s}`, 0.054, 0.038]);
-BONES.push(['neck', 'head', 0.05, 0.044]);
-const BALLS = [['shoulder_L', 0.058], ['shoulder_R', 0.058], ['elbow_L', 0.044], ['elbow_R', 0.044], ['wrist_L', 0.032], ['wrist_R', 0.032], ['hip_L', 0.082], ['hip_R', 0.082], ['knee_L', 0.06], ['knee_R', 0.06], ['ankle_L', 0.046], ['ankle_R', 0.046], ['neck', 0.05]];
-const ELLIPSOIDS = [['root', [0, 0.02, 0], [0.16, 0.105, 0.11]], ['spine', [0, 0.11, 0], [0.145, 0.13, 0.095]], ['chest', [0, 0.13, 0], [0.178, 0.15, 0.115]]];
-const HEAD = ['head', [0, 0.08, 0.012], [0.076, 0.1, 0.09]];
+  [`shoulder_${s}`, `elbow_${s}`, 0.048, 0.036, 'upperArm'], [`elbow_${s}`, `wrist_${s}`, 0.039, 0.026, 'forearm'],
+  [`hip_${s}`, `knee_${s}`, 0.082, 0.054, 'thigh'], [`knee_${s}`, `ankle_${s}`, 0.055, 0.035, 'shank']);
+BONES.push(['neck', 'head', 0.048, 0.044, 'neck']);
+// Seamless anatomical joint blends (tucked to match limb diameters, same clay finish — no wooden ball joints)
+const BALLS = [
+  ['shoulder_L', 0.056, 'arms'], ['shoulder_R', 0.056, 'arms'],
+  ['elbow_L', 0.038, 'arms'], ['elbow_R', 0.038, 'arms'],
+  ['wrist_L', 0.027, 'other'], ['wrist_R', 0.027, 'other'],
+  ['hip_L', 0.080, 'hips'], ['hip_R', 0.080, 'hips'],
+  ['knee_L', 0.054, 'thighs'], ['knee_R', 0.054, 'thighs'],
+  ['ankle_L', 0.038, 'shanks'], ['ankle_R', 0.038, 'shanks'],
+  ['neck', 0.048, 'other'],
+];
+const ELLIPSOIDS = [
+  ['root', [0, 0.015, -0.005], [0.165, 0.115, 0.115], 'hips'],
+  ['spine', [0, 0.115, 0], [0.140, 0.145, 0.098], 'core'],
+  ['chest', [0, 0.135, 0.004], [0.188, 0.160, 0.118], 'chest'],
+];
+const HEAD = ['head', [0, 0.082, 0.014], [0.075, 0.102, 0.090]];
 
 function makeManGeoms(THREE) {
-  const lathe = (len, r0, r1) => {
-    const pts = [new THREE.Vector2(0, -len / 2)];
-    for (let k = 0; k <= 4; k++) { const t = k / 4, r = (r0 + (r1 - r0) * t) * (1 + 0.1 * Math.sin(Math.PI * t)); pts.push(new THREE.Vector2(k === 0 ? r * 0.8 : k === 4 ? r * 0.8 : r, -len / 2 + t * len)); }
-    pts.push(new THREE.Vector2(0, len / 2));
-    return new THREE.LatheGeometry(pts, 14);
+  // Anatomical muscle-belly curve along limb length t in [0..1] (0 = proximal, 1 = distal)
+  const profile = (kind, t) => {
+    if (kind === 'shank') return 1 + 0.24 * Math.exp(-Math.pow((t - 0.30) / 0.22, 2)) - 0.08 * t;   // gastrocnemius calf curve
+    if (kind === 'thigh') return 1 + 0.14 * Math.sin(Math.PI * Math.pow(t, 0.8));                     // quad/hamstring fullness
+    if (kind === 'upperArm') return 1 + 0.16 * Math.exp(-Math.pow((t - 0.28) / 0.26, 2));             // deltoid/bicep contour
+    if (kind === 'forearm') return 1 + 0.14 * Math.exp(-Math.pow((t - 0.22) / 0.24, 2));              // brachioradialis taper
+    return 1 + 0.04 * Math.sin(Math.PI * t);
   };
-  const ball = new THREE.SphereGeometry(1, 16, 12);
-  const egg = new THREE.SphereGeometry(1, 20, 16), pa = egg.attributes.position;   // wider cranium, narrower chin
-  for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), k = 1 + 0.12 * y; pa.setX(i, pa.getX(i) * k); pa.setZ(i, pa.getZ(i) * k); }
+  const lathe = (len, r0, r1, kind) => {
+    const N = 10, pts = [new THREE.Vector2(0, -len / 2)];
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      const base = r0 + (r1 - r0) * t;
+      const cap = k === 0 || k === N ? 0.88 : 1;
+      pts.push(new THREE.Vector2(base * profile(kind, t) * cap, -len / 2 + t * len));
+    }
+    pts.push(new THREE.Vector2(0, len / 2));
+    return new THREE.LatheGeometry(pts, 22);
+  };
+  const ball = new THREE.SphereGeometry(1, 20, 16);
+  // Sculpted athletic ribcage: broader across shoulders, tapered toward waist
+  const torso = new THREE.SphereGeometry(1, 24, 18), tp = torso.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    const y = tp.getY(i), z = tp.getZ(i);
+    const vTaper = 1 + 0.14 * y;                         // athletic V-taper
+    const chestLift = y > 0 && z > 0 ? 1.06 : 1.0;       // subtle pectoral plane
+    tp.setX(i, tp.getX(i) * vTaper);
+    tp.setZ(i, z * chestLift);
+  }
+  torso.computeVertexNormals();
+  // Faceless sculpted head: smooth cranium, clean jawline taper, subtle brow/nose orientation cue (zero uncanny valley)
+  const egg = new THREE.SphereGeometry(1, 24, 20), pa = egg.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const y = pa.getY(i), z = pa.getZ(i), x = pa.getX(i);
+    const jaw = y < 0 ? 1 + 0.22 * y : 1 + 0.08 * y;
+    const face = z > 0.35 && y < 0.15 && y > -0.65 ? 0.94 : 1; // clean planar face silhouette
+    const nose = z > 0.75 && Math.abs(x) < 0.18 && y < 0.05 && y > -0.35 ? 1.08 : 1;
+    pa.setX(i, x * jaw);
+    pa.setZ(i, z * (1 + 0.06 * y) * face * nose);
+  }
   egg.computeVertexNormals();
-  const foot = new THREE.BoxGeometry(0.09, 0.1, 0.2); foot.translate(0, -0.04, 0.05);   // sole 2 cm below the heel point (figure is lifted by FIG_LIFT)
+  // Minimalist athletic shoe: sculpted heel + rounded forefoot wedge (sole stays exactly 2 cm below heel point)
+  const foot = new THREE.BoxGeometry(0.088, 0.096, 0.20, 3, 2, 4); foot.translate(0, -0.042, 0.05);
   const fp = foot.attributes.position;
-  for (let i = 0; i < fp.count; i++) if (fp.getY(i) > -0.03 && fp.getZ(i) > 0.1) fp.setY(i, -0.055);   // wedge: slopes down to the toes
+  for (let i = 0; i < fp.count; i++) {
+    if (fp.getY(i) > -0.03 && fp.getZ(i) > 0.08) fp.setY(i, fp.getY(i) - 0.042 * ((fp.getZ(i) - 0.08) / 0.07));
+    if (fp.getZ(i) > 0.11) fp.setX(i, fp.getX(i) * 0.88);
+  }
   foot.computeVertexNormals();
-  const toe = new THREE.BoxGeometry(0.086, 0.034, 0.07); toe.translate(0, -0.003, 0.035);
-  return { bones: BONES.map(([a, b, r0, r1]) => lathe(vlen(vsub(rest[a], rest[b])), r0, r1)), ball, egg, foot, toe };
+  const toe = new THREE.BoxGeometry(0.082, 0.032, 0.068); toe.translate(0, -0.004, 0.034);
+  return { bones: BONES.map(([a, b, r0, r1, kind]) => lathe(vlen(vsub(rest[a], rest[b])), r0, r1, kind)), ball, torso, egg, foot, toe };
 }
 
 const MUSCLE_PARTS = {
@@ -348,24 +393,31 @@ function bonePart(a) {
   if (/^knee/.test(a)) return 'shanks';
   return 'other';
 }
-function ellPart(j) { return j === 'chest' ? 'chest' : j === 'spine' ? 'core' : j === 'root' ? 'hips' : 'other'; }
 
-function buildMannequin(THREE, G, wood, joint, shadows) {
+function buildMannequin(THREE, G, bodyMat, shoeMat, shortsMat, shadows) {
   const group = new THREE.Group(); group.position.y = FIG_LIFT;
   const parts = [], tagged = [];
-  const add = (mesh, upd, tag) => { mesh.castShadow = shadows; group.add(mesh); parts.push(upd); if (tag) tagged.push({ mesh, tag }); };
+  const add = (mesh, upd, tag, baseMat) => { mesh.castShadow = shadows; mesh.receiveShadow = shadows; group.add(mesh); parts.push(upd); if (tag) tagged.push({ mesh, tag, baseMat: baseMat || bodyMat }); };
   const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
   BONES.forEach(([a, b], i) => {
-    const m = new THREE.Mesh(G.bones[i], wood);
-    add(m, (F) => { const pa = F.pos[a], pb = F.pos[b]; d.set(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]); d.normalize(); m.position.set((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2); m.quaternion.setFromUnitVectors(up, d); }, bonePart(a));
+    const m = new THREE.Mesh(G.bones[i], bodyMat);
+    add(m, (F) => { const pa = F.pos[a], pb = F.pos[b]; d.set(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]); d.normalize(); m.position.set((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2); m.quaternion.setFromUnitVectors(up, d); }, bonePart(a), bodyMat);
   });
-  for (const [j, r] of BALLS) { const m = new THREE.Mesh(G.ball, joint); m.scale.setScalar(r); add(m, (F) => m.position.set(...F.pos[j])); }
-  const ell = (geo, mat, j, off, rad, tag) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...rad); add(m, (F) => { const o = qrot(F.quat[j], off), p = F.pos[j]; m.position.set(p[0] + o[0], p[1] + o[1], p[2] + o[2]); m.quaternion.set(...F.quat[j]); }, tag); };
-  for (const [j, off, rad] of ELLIPSOIDS) ell(G.ball, wood, j, off, rad, ellPart(j));
-  ell(G.egg, wood, HEAD[0], HEAD[1], HEAD[2]);
+  for (const [j, r, tag] of BALLS) {
+    const base = tag === 'hips' ? shortsMat : bodyMat;
+    const m = new THREE.Mesh(G.ball, base); m.scale.setScalar(r);
+    add(m, (F) => m.position.set(...F.pos[j]), tag, base);
+  }
+  const ell = (geo, mat, j, off, rad, tag) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...rad); add(m, (F) => { const o = qrot(F.quat[j], off), p = F.pos[j]; m.position.set(p[0] + o[0], p[1] + o[1], p[2] + o[2]); m.quaternion.set(...F.quat[j]); }, tag, mat); };
+  for (const [j, off, rad, tag] of ELLIPSOIDS) {
+    const geo = j === 'chest' ? G.torso : G.ball;
+    const base = j === 'root' ? shortsMat : bodyMat;
+    ell(geo, base, j, off, rad, tag);
+  }
+  ell(G.egg, bodyMat, HEAD[0], HEAD[1], HEAD[2]);
   for (const s of ['L', 'R']) {
-    ell(G.ball, wood, `wrist_${s}`, [0, -0.035, 0], [0.03, 0.047, 0.026]);   // mitten hand, from wrist toward the palm point
-    const f = new THREE.Mesh(G.foot, wood), t = new THREE.Mesh(G.toe, wood);
+    ell(G.ball, bodyMat, `wrist_${s}`, [0, -0.035, 0], [0.028, 0.046, 0.022]);   // sculpted hand
+    const f = new THREE.Mesh(G.foot, shoeMat), t = new THREE.Mesh(G.toe, shoeMat);
     add(f, (F) => { f.position.set(...F.pos[`ankle_${s}`]); f.quaternion.set(...F.quat[`ankle_${s}`]); });
     add(t, (F) => { t.position.set(...F.pos[`toe_${s}`]); t.quaternion.set(...F.quat[`toe_${s}`]); });
   }
@@ -380,30 +432,33 @@ function initScene(s, THREE, OrbitControls) {
   const bg = new THREE.Color(cv('--fv-bg', dark ? '#181817' : '#F3F3EE')), ink = new THREE.Color(cv('--fv-ink', dark ? '#F2F2EE' : '#141413'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = dark ? 1.0 : 1.06;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = dark ? 1.04 : 1.06;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.background = bg;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
-  const T = { THREE, renderer, scene, camera, ink, tex: [], mats: [], aniso: Math.min(4, renderer.capabilities.getMaxAnisotropy()) };
+  const T = { THREE, renderer, scene, camera, ink, dark, tex: [], mats: [], aniso: Math.min(4, renderer.capabilities.getMaxAnisotropy()) };
   const std = (o) => { const m = new THREE.MeshStandardMaterial(o); T.mats.push(m); return m; };
-  scene.add(new THREE.HemisphereLight(dark ? 0xd8d5cc : 0xf8f6f0, 0xb89a72, dark ? 1.15 : 1.35));
-  const sun = new THREE.DirectionalLight(0xfff5e6, dark ? 2.0 : 2.35); sun.position.set(-1.6, 3.2, 2.0); sun.castShadow = true;
-  const ms = phone ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms); sun.shadow.radius = 4; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
+  // Editorial three-point studio lighting: soft overhead dome, warm key, cool-warm rim for crisp human silhouette
+  scene.add(new THREE.HemisphereLight(dark ? 0xe4e2dc : 0xffffff, dark ? 0x45433e : 0xcbc7be, dark ? 1.1 : 1.35));
+  const sun = new THREE.DirectionalLight(0xfff7ec, dark ? 1.95 : 2.25); sun.position.set(-1.6, 3.2, 2.2); sun.castShadow = true;
+  const ms = phone ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms); sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012;
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 9 });
   scene.add(sun); scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xedeae2, 0.45); fill.position.set(2.2, 1.6, -1.8); scene.add(fill);
-  // plinth: one box, six material slots (+x, -x, top, bottom, +z, -z). Top face is y = 0 (the FK floor).
-  const sideM = std({ map: strataTex(THREE, T), roughness: 0.92 }), topM = std({ roughness: 0.7 }), botM = std({ color: 0x3a2a1c, roughness: 1 });
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), [sideM, sideM, topM, botM, sideM, sideM]); floor.receiveShadow = true; scene.add(floor);
-  // manikin materials
-  const wood = std({ map: woodTex(THREE, T, '#e2c28f', '#9a6c36', '#f6e3bd', 21), roughness: 0.62 });
-  const focusWood = std({ map: woodTex(THREE, T, '#cf7654', '#863c22', '#ebb096', 29), roughness: 0.58 });
-  const joint = std({ map: woodTex(THREE, T, '#6c4630', '#2e1a0e', '#9a6c4c', 33), roughness: 0.55 });
-  const ghostMat = std({ color: 0xd93829, roughness: 0.9, transparent: true, opacity: 0.52, depthWrite: false }); ghostMat.userData.noWire = true;
+  const fill = new THREE.DirectionalLight(0xe6e8f0, dark ? 0.55 : 0.45); fill.position.set(2.4, 1.8, -1.6); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xfff3e0, dark ? 0.75 : 0.45); rim.position.set(0.6, 2.4, -2.6); scene.add(rim);
+  // plinth: monolithic architectural slab (top face is y = 0, the FK floor).
+  const sideM = std({ map: strataTex(THREE, T, dark), roughness: 0.88 }), topM = std({ roughness: 0.78 }), botM = std({ color: dark ? 0x1a1a18 : 0xbdbcb6, roughness: 1 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(1, 0.22, 1), [sideM, sideM, topM, botM, sideM, sideM]); floor.receiveShadow = true; scene.add(floor);
+  // sculpted matte-clay athletic figure materials (no wood grain, no dark wooden ball joints)
+  const wood = std({ color: 0xe6e1d8, roughness: 0.72, metalness: 0.02 });
+  const focusWood = std({ color: 0xc95f3e, roughness: 0.66, metalness: 0.02 });
+  const shortsMat = std({ color: 0x3b3b38, roughness: 0.84, metalness: 0.02 });
+  const shoeMat = std({ color: 0x262624, roughness: 0.86, metalness: 0.04 });
+  const ghostMat = std({ color: 0xd93829, roughness: 0.85, transparent: true, opacity: 0.46, depthWrite: false }); ghostMat.userData.noWire = true;
   const hlMat = std({ color: 0xd93829, transparent: true, opacity: 0.92, depthTest: false }); hlMat.userData.noWire = true;
   const G = makeManGeoms(THREE);
-  const fig = buildMannequin(THREE, G, wood, joint, true); scene.add(fig.group);
-  const ghost = buildMannequin(THREE, G, ghostMat, ghostMat, false); ghost.group.visible = false; scene.add(ghost.group);
+  const fig = buildMannequin(THREE, G, wood, shoeMat, shortsMat, true); scene.add(fig.group);
+  const ghost = buildMannequin(THREE, G, ghostMat, ghostMat, ghostMat, false); ghost.group.visible = false; scene.add(ghost.group);
   const hl = { group: new THREE.Group(), balls: [] }; hl.group.visible = false; hl.group.renderOrder = 10; scene.add(hl.group);
   const hlGeo = new THREE.SphereGeometry(0.075, 16, 12);
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(hlGeo, hlMat); m.renderOrder = 10; hl.group.add(m); hl.balls.push(m); }
@@ -487,7 +542,7 @@ function clearPath(T) { if (T.path) { T.scene.remove(T.path); T.path.geometry.di
 function applyMuscleFocus() {
   const s = S, T = s && s.three; if (!T || !T.fig) return;
   const active = s.focus ? MUSCLE_PARTS[s.moveId] : null;
-  for (const { mesh, tag } of T.fig.tagged) mesh.material = active && active.has(tag) ? T.focusWood : T.wood;
+  for (const { mesh, tag, baseMat } of T.fig.tagged) mesh.material = active && active.has(tag) ? T.focusWood : baseMat;
 }
 
 /** wireframe toggle: every shared material becomes ink lines. Original colour and map are stashed in userData.o. */
@@ -574,13 +629,13 @@ function rebuildLevelScene() {
   s.tgt = new T.THREE.Vector3(c[0], c[1] * 0.9 + FIG_LIFT, c[2]); s.fitPts = [];
   for (const x of [min[0], max[0]]) for (const y of [min[1] + FIG_LIFT, max[1] + FIG_LIFT]) for (const z of [min[2], max[2]]) s.fitPts.push(new T.THREE.Vector3(x, y, z));
   const fx = max[0] - min[0], fz = max[2] - min[2], PW = Math.max(1.2, fx + 0.6), PD = Math.max(1.2, fz + 0.6);   // plinth: footprint + 0.3 m each side
-  T.floor.geometry.dispose(); T.floor.geometry = new T.THREE.BoxGeometry(PW, 0.3, PD); T.floor.geometry.translate(0, -0.15, 0);
-  const ft = floorTex(T.THREE, T, PW, PD, fx, fz);
+  T.floor.geometry.dispose(); T.floor.geometry = new T.THREE.BoxGeometry(PW, 0.22, PD); T.floor.geometry.translate(0, -0.11, 0);
+  const ft = floorTex(T.THREE, T, PW, PD, fx, fz, T.dark);
   if (T.topM.map) { T.topM.map.dispose(); T.tex.splice(T.tex.indexOf(T.topM.map), 1); }
   if (T.topM.userData.o) { const old = T.topM.userData.o.map; if (old) { old.dispose(); T.tex.splice(T.tex.indexOf(old), 1); } T.topM.userData.o.map = ft; } else T.topM.map = ft;
   T.topM.needsUpdate = true;
   T.floor.position.set(c[0], 0, c[2]);
-  for (const x of [-PW / 2, PW / 2]) for (const y of [0, -0.3]) for (const z of [-PD / 2, PD / 2]) s.fitPts.push(new T.THREE.Vector3(c[0] + x, y, c[2] + z));
+  for (const x of [-PW / 2, PW / 2]) for (const y of [0, -0.22]) for (const z of [-PD / 2, PD / 2]) s.fitPts.push(new T.THREE.Vector3(c[0] + x, y, c[2] + z));
   T.sun.target.position.set(c[0], 0, c[2]); T.sun.position.set(c[0] - 1.6, 3.2, c[2] + 2.0);
   T.controls.target.set(c[0], c[1] * 0.9 + FIG_LIFT, c[2]);
   buildPath(s, lv);
