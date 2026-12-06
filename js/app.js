@@ -3,16 +3,18 @@ import { isGuidePending } from './form/pending.js';
 import {
   todayStr, addDays, defaultState, sessionPlan, placeFromCalibration, applyCalibration, finishSession,
   trainingDates, fastingDates, computeStreak, heatmap, runningFast, startFast, endFast, editFast,
-  deleteFast, fastStage, fastStats, moveTrend, moveProgress, recentEvents, growthOffer,
+  deleteFast, deleteSession, fastStage, nextFastStage, addFastWater, fastStats, moveTrend, moveProgress, recentEvents, growthOffer,
   acceptGrowth, dismissGrowth, barUnlockDue, setPullupBar, backupDue, markBackedUp, rangeOf, moveSeries, repTotals, sessionTotals, restFn, setRestDays, MAX_REST_DAYS, monthOf
 } from './logic.js';
 import { load, save, exportJSON, importJSON, normalise, STORAGE_KEY, saveLive, loadLive, clearLive, liveInfo } from './store.js';
 import { migrate } from './logic.js';
 import { ensurePersist, idbStore, listSnaps, snapshot, restoreOffer, importConfirm, restoreConfirm, backupCardText, fmtSize } from './backup.js';
-import { CONFIG, ensureGame, syncRewards, offlineCatchUp, buyStat, buyFocus, canAscend, ascend, buyTalent, respec, hatchEgg, setPet, petName, forge, forgeCost, toggleLock, equip, findItem, atDoor, fightFloor, readyBoss } from './game/engine.js';
-import { viewTower, mountTower, unmountTower, towerMounted, refreshTowerUi, gearSheet, petSheet, invSheet, invPatch, mountInv, unmountInv, newInv, equipMsg, heroHit, statVal, closeLoot, keysLabel, AFF_NAME, showChest } from './game/view.js';
+import { CONFIG, ensureGame, syncRewards, offlineCatchUp, buyStatBulk, buyFocusBulk, canAscend, ascend, buyTalent, respec, hatchEgg, setPet, petName, forge, forgeCost, toggleLock, equip, findItem, atDoor, fightFloor, readyBoss, sessionRewardPreview, focusForFast, petFx, eggReady, combatForecast } from './game/engine.js';
+import { viewTower, mountTower, unmountTower, towerMounted, refreshTowerUi, gearSheet, petSheet, invSheet, invPatch, mountInv, unmountInv, newInv, equipMsg, heroHit, statVal, closeLoot, keysLabel, AFF_NAME, showChest, getBuyMode, setBuyMode, setTowerSub } from './game/view.js';
 import { ensureBounty, bountyStatus, bountyShort, bountyText, claimBounty } from './game/bounty.js';
+import { computeMilestones } from './game/milestones.js';
 import { monthRecap, recapMonths, drawRecap, summaryText, monthName, monthLabel } from './recap.js';
+import { buildDemoState } from './demo.js';
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -133,20 +135,33 @@ function streakCard({ label, st, dates, pct, color, meta, now, attr }) {
     return { l: DOW[i][0], cls: `${on ? 'on' : ''} ${f ? 'fz' : ''} ${r ? 'rs' : ''} ${td ? 'td' : ''}`, say: `${DOW[i]} ${on ? 'done' : f ? 'streak freeze' : r ? (td ? 'planned rest day, today' : 'planned rest day') : td ? 'today, not yet' : d > today ? 'upcoming' : 'missed'}` };
   });
   const state_ = st.doneToday ? 'done' : pct > 0 ? `${Math.round(pct * 100)} per cent` : 'not yet';
-  return `<div class="ringcard" style="--dc:${color}">${st.freezes > 0 ? `<span class="frz" aria-label="${st.freezes} streak freeze${st.freezes === 1 ? '' : 's'}">&#10052;&#xFE0E; ${st.freezes}</span>` : ''}
-    <div class="ringwrap">${ring({ r: 52, stroke: 11, pct, color, size: 120, track: keep ? 'amber' : '', attr, label: `${label} today: ${state_}. Streak ${st.current} day${st.current === 1 ? '' : 's'}.` })}
-    <div class="big"><div class="num">${st.current}</div><div class="unit">day${st.current === 1 ? '' : 's'} streak</div></div></div>
+  return `<div class="ringcard" style="--dc:${color}"><div class="card-eye"><span>${esc(label.toUpperCase())}</span><span>${st.freezes > 0 ? `&#10052;&#xFE0E; ${st.freezes}` : '7D'}</span></div>
+    <div class="ringwrap">${ring({ r: 52, stroke: 9, pct, color, size: 120, track: keep ? 'amber' : '', attr, label: `${label} today: ${state_}. Streak ${st.current} day${st.current === 1 ? '' : 's'}.` })}
+    <div class="big"><div class="num">${st.current}</div><div class="unit">day${st.current === 1 ? '' : 's'}</div></div></div>
     <div class="ringlabel">${label}${st.doneToday ? `<span class="tick">${I.check}</span>` : ''}</div>
     <div class="ringmeta ${keep ? 'keep' : ''}">${keep ? 'Keep your streak' : meta}</div>
     <div class="week" role="img" aria-label="${label} this week: ${days.map((d) => d.say).join(', ')}">${days.map((d) => `<div class="${d.cls}" aria-hidden="true"><i></i>${d.l}</div>`).join('')}</div></div>`;
 }
 
 /* ---------- header / tabs ---------- */
+function hasTowerAlert() {
+  try {
+    const st = bountyStatus(state, todayStr());
+    if (st && st.claimable) return true;
+    if (!state.game) return false;
+    const g = ensureGame(state);
+    if (g.pets && g.pets.eggs && g.pets.eggs.some(eggReady)) return true;
+    const bf = fightFloor(g);
+    if (bf && g.keys > 0 && combatForecast(g, bf).status === 'win') return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
 function renderChrome() {
-  $('#header').innerHTML = `<div class="brand"><button class="avatar" data-act="settings" aria-label="Settings">M</button><div class="wordmark">streaks&#10022;</div></div>
+  $('#header').innerHTML = `<div class="brand"><span class="avatar" aria-hidden="true">M</span><div class="wordmark">streaks&#10022;</div></div>
     <div class="pillbar"><button data-act="quick" aria-label="Quick log">${I.plus}</button><button data-act="settings" aria-label="Settings">${I.gear}</button></div>`;
+  const alert = hasTowerAlert();
   const tabs = [['today', 'Today', I.today], ['fitness', 'Fitness', I.fitness], ['tower', 'Tower', I.tower], ['fast', 'Fast', I.fast], ['progress', 'Progress', I.progress]];
-  $('#tabbar').innerHTML = tabs.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"${tab === id ? ' aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('');
+  $('#tabbar').innerHTML = tabs.map(([id, l, ic]) => `<button class="${tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"${tab === id ? ' aria-current="page"' : ''}${id === 'tower' && alert ? ' aria-label="Tower, action ready"' : ''}>${ic}<span>${l}</span>${id === 'tower' && alert ? '<i class="tab-dot" aria-hidden="true"></i>' : ''}</button>`).join('');
   document.documentElement.style.setProperty('--tabh', ($('#tabbar').offsetHeight || 64) + 'px');
   renderPill();
 }
@@ -165,16 +180,23 @@ function renderPill() {
 function sessionHero(done) {
   const plan = sessionPlan(state);
   const nCal = plan.moves.filter((m) => m.needsCalibration).length;
-  const lines = plan.moves.map((m) => `<div class="line">${I.bolt}<span>${esc(m.levelName)}${m.needsCalibration ? '' : ' &middot; ' + m.target + (m.unit === 'sec' ? ' sec' : ' reps') + (m.perSide ? ' each side' : '')}</span></div>`).join('')
-    + (nCal ? `<div class="line calnote">${nCal === plan.moves.length ? 'First session: you do a test set of each move.' : `First you do a test set of ${nCal === 1 ? 'the new move' : `${nCal} new moves`}.`}</div>` : '');
-  const rest = !done && restFn(state.settings)(todayStr());   // a planned rest day with no training: the streak is safe, Start stays
+  const rows = plan.moves.map((m) => {
+    const amt = m.needsCalibration ? 'Test set' : `${m.target}${m.unit === 'sec' ? 's' : ' reps'}${m.perSide ? ' / side' : ''}`;
+    return `<div class="ex-row"><span class="ex-nm">${esc(m.levelName)}</span><span class="ex-tg tnum">${esc(amt)}</span></div>`;
+  }).join('')
+    + (nCal ? `<div class="ex-cal">${nCal === plan.moves.length ? 'First session: you do a test set of each move.' : `First you do a test set of ${nCal === 1 ? 'the new move' : `${nCal} new moves`}.`}</div>` : '');
+  const rest = !done && restFn(state.settings)(todayStr());
+  const prev = sessionRewardPreview(state, false);
+  const rewLine = !prev.capped && (prev.sweat > 0 || prev.keys > 0)
+    ? `<span class="hero-rew tnum">${[prev.sweat > 0 ? `+${prev.sweat} Sweat` : '', prev.keys > 0 ? `+${prev.keys} key` : '', prev.rested ? 'Rested +10%' : ''].filter(Boolean).join(' &middot; ')}</span>`
+    : '';
   const buttons = done
-    ? `<div class="donebar">Done today &#10003;</div><div class="sub-actions"><button class="link" data-act="startSession">Train again</button><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`
-    : `<button class="btn block" data-act="startSession">Start</button><div class="sub-actions"><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`;
-  return `<div class="section"><h2 class="title">Today's session</h2>
-   <div class="hero"><div class="rowcard"><div class="poster ${esc(plan.dayId)}">${esc((dayShort[plan.dayId] || plan.dayName).toUpperCase())}</div>
-    <div class="rowbody"><div class="meta">Next in rotation</div><div class="rtitle">${esc(plan.dayName)} &middot; EMOM ${plan.minutes}</div>
-    <div class="line">${I.clock}<span>${plan.minutes} min &middot; ${plan.workSec} s work, ${60 - plan.workSec} s rest</span></div>${lines}</div></div>${rest ? `<div class="restnote">${I.moon}<span>Rest day: your streak is safe</span></div>` : ''}${buttons}</div></div>`;
+    ? `<div class="donebar">Done today &#10003;</div><div class="hero-acts"><button class="btn sec" data-act="startSession">Train again</button><button class="btn soft" data-act="startMin">Minimum (3 min)</button></div>`
+    : `<div class="hero-acts"><button class="btn primary" data-act="startSession">Start session</button><button class="btn soft" data-act="startMin">Minimum (3 min)</button></div>`;
+  return `<div class="section"><div class="hero hero-${esc(plan.dayId)}"><div class="card-eye"><span>TODAY'S SESSION</span><span>EMOM ${plan.minutes} &middot; ${plan.workSec}S / ${60 - plan.workSec}S</span></div>
+    <div class="hero-head"><h2 class="hero-title">${esc(plan.dayName)}</h2>${rest ? `<span class="rest-pill">${I.moon} Rest day</span>` : rewLine}</div>
+    ${rest && rewLine ? `<div class="hero-sub">Your streak is safe today &middot; ${rewLine}</div>` : ''}
+    <div class="ex-list">${rows}</div>${buttons}</div></div>`;
 }
 // 'Vanguard weapon (equipped)' for a set piece record
 const CONFIG_SETS = CONFIG.sets;
@@ -185,7 +207,7 @@ function keyChip() {
   const g = ensureGame(state), b = fightFloor(g), nm = keysLabel(g.keys);
   if (!atDoor(g) && !b) return '';
   const txt = g.keys > 0 ? `${g.keys} key${g.keys === 1 ? '' : 's'}: fight the floor ${b || g.floor} boss` : 'A boss is waiting: train to fight it';
-  return `<div class="section keysec"><button class="keychip" data-act="toTower" aria-label="${esc(`${g.keys > 0 ? nm + ': fight the floor ' + (b || g.floor) + ' boss' : 'A boss is waiting: train to fight it'}. Opens the Tower`)}"><span aria-hidden="true">&#128273;</span> ${txt}</button></div>`;
+  return `<div class="section keysec"><button class="keychip" data-act="toTower" aria-label="${esc(`${g.keys > 0 ? nm + ': fight the floor ' + (b || g.floor) + ' boss' : 'A boss is waiting: train to fight it'}. Opens the Tower`)}"><span><span aria-hidden="true">&#128273;</span> ${txt}</span><span class="chev" aria-hidden="true">&rsaquo;</span></button></div>`;
 }
 // One small line on Today: how the weekly bounty is going. It opens the Tower.
 function bountyLine() {
@@ -210,20 +232,38 @@ function viewToday() {
   const fsPct = fs.doneToday ? 1 : run ? Math.min(1, fHrs / minH) : 0;
   const fsMeta = fs.doneToday ? 'Counted today' : run ? `${fmtH(fHrs)} of ${minH}h` : 'No fast yet today';
   const done = tr.doneToday;
-  let html = `${sessionHero(done)}${recapLine(now)}${keyChip()}${bountyLine()}
-  <div class="section"><div class="rings">${streakCard({ label: 'Training', st: tr, dates: trDates, pct: done ? 1 : 0, color: 'var(--green)', meta: done ? 'Done today' : 'Not trained yet', now })}${streakCard({ label: 'Fasting', st: fs, dates: fsDates, pct: fsPct, color: 'var(--purple)', meta: fsMeta, now, attr: 'data-fring' })}</div></div>`;
-  if (!run) html += `<div class="section"><h2 class="title"><button class="titlebtn" data-act="tab" data-tab="fast">Fast <span class="chev" aria-hidden="true">&rsaquo;</span></button></h2>
-   <button class="fastchip" data-act="tab" data-tab="fast"><div class="poster fast">FAST</div><div><div class="t">Start a fast</div><div class="small muted">Goal ${state.settings.fastGoalHours}h</div></div></button></div>`;
+  const gNow = state.game ? ensureGame(state) : null;
+  const owl = gNow ? 1 + (petFx(gNow).focus || 0) : 1;
+  const estFocus = run ? Math.round(focusForFast(Math.max(fHrs, run.goalHours), minH) * owl) : 0;
+  const fsMetaFull = run ? `${fsMeta} &middot; +${estFocus} Focus at goal` : fsMeta;
+  let right = `<div class="section"><div class="rings">${streakCard({ label: 'Training', st: tr, dates: trDates, pct: done ? 1 : 0, color: 'var(--green)', meta: done ? 'Done today' : 'Not trained yet', now })}${streakCard({ label: 'Fasting', st: fs, dates: fsDates, pct: fsPct, color: 'var(--purple)', meta: fsMetaFull, now, attr: 'data-fring' })}</div></div>`;
+  if (!run) right += `<div class="section"><h2 class="title"><button class="titlebtn" data-act="tab" data-tab="fast">Fast <span class="chev" aria-hidden="true">&rsaquo;</span></button></h2>
+   <button class="fastchip" data-act="tab" data-tab="fast"><div class="poster fast">${I.moon}</div><div><div class="t">Start a fast</div><div class="small muted">Goal ${state.settings.fastGoalHours}h &middot; +${Math.round(focusForFast(state.settings.fastGoalHours, minH) * owl)} Focus</div></div></button></div>`;
   const cards = [];
+  if ((state.sessions || []).length === 0 && (state.fasts || []).length === 0) {
+    cards.push(`<div class="note demo-note"><div class="card-eye"><span>PREVIEW MODE</span><span>28-DAY SAMPLE</span></div><h3>Try with realistic data</h3><p>Load 28 days of training streaks, an active 13h fast, Floor 34 Crypt, gear sets, and pets to explore every screen.</p><div class="row"><button class="btn sm" data-act="loadDemo">Load demo data</button></div></div>`);
+  }
   const g = growthOffer(state, today);
   if (g) cards.push(`<div class="note"><h3>Ready for ${g.minutes}-minute sessions?</h3><p>You trained 5 or more days a week for 4 weeks in a row. You can add another move to each session.</p><div class="row"><button class="btn sm" data-act="growYes">Yes, grow</button><button class="link" data-act="growNo">Not now</button></div></div>`);
   if (barUnlockDue(state)) cards.push(`<div class="note"><h3>Get a pull-up bar</h3><p>You have maxed out the rows you can do with a kettlebell. A pull-up bar unlocks the next levels.</p><div class="row"><button class="btn sm" data-act="gotBar">I have a bar</button></div></div>`);
   if (backupDue(state, now)) cards.push(`<div class="note"><h3>Back up your data</h3><p>${esc(backupCardText(state))}</p><div class="row"><button class="btn sm" data-act="export">Back up now</button></div></div>`);
-  if (cards.length) html += `<div class="section"><h2 class="title">For you</h2>${cards.join('')}</div>`;
-  return html;
+  if (cards.length) right += `<div class="section"><h2 class="title">For you</h2>${cards.join('')}</div>`;
+  return `<div class="bento-2"><div class="bento-main">${sessionHero(done)}${recapLine(now)}${keyChip()}${bountyLine()}</div><div class="bento-side">${right}</div></div>`;
 }
 
 /* ---------- Fast ---------- */
+let fastBackdate = 'now'; // 'now' | '30m' | '1h' | '8pm'
+function fastStartDate(mode, now = new Date()) {
+  const d = new Date(now);
+  if (mode === '30m') return new Date(d.getTime() - 30 * 60000);
+  if (mode === '1h') return new Date(d.getTime() - 60 * 60000);
+  if (mode === '8pm') {
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20, 0, 0, 0);
+    if (t > d) t.setDate(t.getDate() - 1);
+    return t;
+  }
+  return d;
+}
 function curGoal() { const r = runningFast(state); return r ? r.goalHours : state.settings.fastGoalHours; }
 // Zero-style: the ring scale is the goal, so the arc hits 100% exactly at the goal.
 const fastScale = (goal) => goal;
@@ -235,31 +275,59 @@ function stageMarks(hrs, scale, goal) {
     return `<circle class="mk ${hrs >= h ? 'on' : ''}" data-stage-h="${h}" cx="${x}" cy="${y}" r="4.5"/><text x="${lx}" y="${ly}" transform="rotate(90 ${lx} ${ly})" text-anchor="middle" dominant-baseline="central">${h}h</text>`; }).join('');
   return out;
 }
+const MOOD_TAG = ['', 'Low', 'Flat', 'Okay', 'Good', 'Great'];
+function fastTimelineHtml(hrs, run) {
+  return `<div class="ftimeline" aria-label="Fasting stages">${FAST_STAGES.map((s, i) => {
+    const next = FAST_STAGES[i + 1], active = run && hrs >= s.fromH && (!next || hrs < next.fromH), reached = run && hrs >= s.fromH;
+    return `<div class="ft-step${reached ? ' on' : ''}${active ? ' cur' : ''}" data-tl-h="${s.fromH}"><div class="ft-dot" aria-hidden="true">${reached ? '&#10003;' : s.fromH + 'h'}</div><div class="ft-body"><div class="ft-nm">${esc(s.label)} <span class="ft-h">${s.fromH}h+</span></div><div class="ft-d">${esc(s.detail)}</div></div></div>`;
+  }).join('')}</div>`;
+}
 function viewFast() {
   const run = runningFast(state), now = new Date();
   const goal = curGoal(), scale = fastScale(goal);
   const el = run ? now - new Date(run.start) : 0;
-  const hrs = el / 3.6e6, st = fastStage(hrs);
+  const hrs = el / 3.6e6, st = fastStage(hrs), nxt = nextFastStage(hrs);
   const fs = computeStreak(fastingDates(state), todayStr());
   const stats = fastStats(state, now);
   const pre = presets();
+  const minH = state.settings.fastMinHours || 12;
+  const gNow = state.game ? ensureGame(state) : null;
+  const owl = gNow ? 1 + (petFx(gNow).focus || 0) : 1;
+  const goalFocus = Math.round(focusForFast(goal, minH) * owl);
+  const nowFocus = run ? Math.round(focusForFast(hrs, minH) * owl) : 0;
   const chips = pre.map((p) => `<button class="chip ${p.hours != null && p.hours === goal ? 'on' : ''}" data-act="preset" data-h="${p.hours ?? ''}">${esc(p.label)}</button>`).join('');
-  let html = `<div class="section"><div class="fastring">${ring({ r: 120, stroke: 16, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? 'var(--green)' : 'var(--purple)', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
+  const backChips = [['now', 'Now'], ['30m', '30m ago'], ['1h', '1h ago'], ['8pm', 'Last night 8pm']].map(([k, l]) => `<button class="chip sm ${fastBackdate === k ? 'on' : ''}" data-act="fastBackdate" data-bd="${k}">${l}</button>`).join('');
+  let left = `<div class="section"><div class="fast-hero"><div class="card-eye"><span>METABOLIC CLOCK</span><span>${run ? 'LIVE &middot; ' : ''}GOAL ${goal}H</span></div>
+    <div class="fastring">${ring({ r: 120, stroke: 12, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? 'var(--green)' : 'var(--purple)', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
     <div class="mid"><div class="elapsed tnum" data-fast-elapsed>${fmtClock(el)}</div><div class="sub" data-fast-sub>${run ? subText(hrs, goal) : `Goal ${goal} hours`}</div></div></div>`;
-  if (run) html += `<div class="cells"><label class="cell"><span class="cl">Started</span><span class="cv tnum">${esc(fmtWhen(run.start))}</span><span class="cs">Tap to edit</span><input id="fstart" type="datetime-local" aria-label="Started: ${esc(fmtWhen(run.start))}" value="${toLocalInput(run.start)}" max="${toLocalInput(new Date().toISOString())}" data-change="fastStart"></label>
-    <button class="cell" data-act="goalSheet"><span class="cl">Goal ends</span><span class="cv tnum">${esc(fmtWhen(new Date(new Date(run.start).getTime() + run.goalHours * 3.6e6).toISOString()))}</span><span class="cs">Goal ${+run.goalHours}h &middot; tap to change</span></button></div>`;
-  html += `<div class="stagebox"><div class="sl" data-stage-label>${run ? esc(st.label) : 'Not fasting'}</div><div class="sd" data-stage-detail>${run ? esc(st.detail) : 'Start a fast when you finish eating.'}</div>
+  if (run) {
+    const water = Number.isFinite(run.water) ? run.water : 0;
+    left += `<div class="cells"><label class="cell"><span class="cl">Started</span><span class="cv tnum">${esc(fmtWhen(run.start))}</span><span class="cs">Tap to edit</span><input id="fstart" type="datetime-local" aria-label="Started: ${esc(fmtWhen(run.start))}" value="${toLocalInput(run.start)}" max="${toLocalInput(new Date().toISOString())}" data-change="fastStart"></label>
+      <button class="cell" data-act="goalSheet"><span class="cl">Goal ends</span><span class="cv tnum">${esc(fmtWhen(new Date(new Date(run.start).getTime() + run.goalHours * 3.6e6).toISOString()))}</span><span class="cs">Goal ${+run.goalHours}h &middot; tap to change</span></button></div>
+      <div class="fast-meta-bar">
+        <div class="fast-syn-pill tnum" data-fast-reward>${nowFocus > 0 ? `+${nowFocus} Focus earned` : `+${goalFocus} Focus at ${goal}h`} &middot; +${Math.floor(hrs)}h egg warmth</div>
+        <div class="water-pill" role="group" aria-label="Hydration check-in">
+          <span class="small muted">Water</span>
+          <button class="wbtn" data-act="fastWater" data-d="-1" aria-label="Remove water glass"${water <= 0 ? ' disabled' : ''}>&minus;</button>
+          <b class="tnum" data-water-count>${water}</b>
+          <button class="wbtn" data-act="fastWater" data-d="1" aria-label="Add water glass">+</button>
+        </div>
+      </div>`;
+  }
+  left += `<div class="stagebox"><div class="sl" data-stage-label>${run ? esc(st.label) : 'Not fasting'}</div><div class="sd" data-stage-detail>${run ? esc(st.detail) : 'Start a fast when you finish eating.'}</div>
+    ${run && nxt ? `<div class="stage-next tnum" data-stage-next>Next: <b>${esc(nxt.stage.label)}</b> in ${fmtH(nxt.remainH)}</div>` : ''}
     <div class="est">Estimates based on time only &mdash; bodies vary.</div></div>
-    ${run ? '' : `<div class="chips">${chips}</div>`}
-    <div class="actions" style="justify-content:center"><button class="btn" data-act="${run ? 'endFast' : 'startFast'}">${run ? 'End fast' : 'Start fast'}</button></div>`;
+    ${run ? '' : `<div class="chips">${chips}</div><div class="backdate"><span class="small muted">Start time</span><div class="bd-chips">${backChips}</div></div>`}
+    <div class="actions" style="justify-content:center"><button class="btn" data-act="${run ? 'endFast' : 'startFast'}">${run ? 'End fast' : `Start fast${fastBackdate !== 'now' ? ` (${fastBackdate === '8pm' ? '8pm' : fastBackdate + ' ago'})` : ''}`}</button></div></div></div>`;
   const last = stats.history[stats.history.length - 1];
   const fsum = last ? `Last fast ${fmtH(last.hours)}. ${Math.min(7, stats.total)}-fast average ${fmtH(stats.avg7Hours)}.` : 'No completed fasts yet.';
-  html += `</div><div class="section"><h2 class="title">History</h2>
-    <div class="stats"><div class="stat"><b>${stats.history.length ? fmtH(stats.avg7Hours) : '-'}</b><span>7-fast avg</span></div><div class="stat"><b>${stats.total ? fmtH(stats.longestHours) : '-'}</b><span>Longest</span></div><div class="stat"><b>${fs.current}</b><span>Day streak</span></div></div>
+  const right = `<div class="section"><h2 class="title">Metabolic timeline</h2>${fastTimelineHtml(hrs, !!run)}</div>
+    <div class="section"><h2 class="title">History</h2>
+    <div class="stats"><div class="stat"><b class="tnum">${stats.history.length ? fmtH(stats.avg7Hours) : '-'}</b><span>7-fast avg</span></div><div class="stat"><b class="tnum">${stats.total ? fmtH(stats.longestHours) : '-'}</b><span>Longest</span></div><div class="stat"><b class="tnum">${fs.current}</b><span>Day streak</span></div></div>
     <p class="chartsum" style="margin-top:12px">${fsum}</p>
     <div class="chart">${fastChart(stats.history)}</div>
-    <div class="hist">${stats.history.slice().reverse().map((h) => `<button data-act="editFast" data-id="${esc(h.id)}"><span>${esc(dmy(new Date(h.start)))}</span><span class="h tnum">${fmtH(h.hours)}</span></button>`).join('') || '<div class="empty">No completed fasts yet.</div>'}</div></div>`;
-  return html;
+    <div class="hist card-list" style="margin-top:12px">${stats.history.slice().reverse().map((h) => `<button data-act="editFast" data-id="${esc(h.id)}"><span>${esc(dmy(new Date(h.start)))}${h.mood ? ` <span class="mood-tag">${MOOD_TAG[h.mood] || ''}</span>` : ''}</span><span class="h tnum">${fmtH(h.hours)}</span></button>`).join('') || '<div class="empty">No completed fasts yet.</div>'}</div></div>`;
+  return `<div class="bento-2"><div class="bento-main">${left}</div><div class="bento-side">${right}</div></div>`;
 }
 function subText(hrs, goal) { return hrs >= goal ? `Goal reached &middot; +${fmtH(hrs - goal)}` : `${fmtH(goal - hrs)} to go &middot; goal ${goal}h`; }
 function fastChart(h) {
@@ -269,11 +337,15 @@ function fastChart(h) {
   const bw = (W - pl) / n, y = (v) => pt + (H - pt - pb) * (1 - v / max);
   let g = [0, Math.round(max / 2 / 4) * 4, Math.floor(max / 4) * 4].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`).join('');
   const off = n - h.length;
-  const bars = h.map((x, i) => { const bx = pl + (i + off) * bw + 3, bh = (H - pt - pb) * x.hours / max;
-    return `<rect x="${bx}" y="${H - pb - bh}" width="${bw - 6}" height="${Math.max(bh, 1)}" rx="4" fill="var(--purple)" opacity=".9"/><line x1="${bx - 2}" x2="${bx + bw - 4}" y1="${y(x.goalHours)}" y2="${y(x.goalHours)}" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="2 2" opacity=".55"/><text x="${bx + (bw - 6) / 2}" y="${H - 5}" text-anchor="middle">${new Date(x.start).getDate()}</text>`; }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hours fasted for your last ${h.length} fast${h.length === 1 ? '' : 's'}, oldest first: ${h.map((x) => fmtH(x.hours)).join(', ')}. Dashed line is each goal.">${g}${bars}</svg><div class="legend"><span><i style="background:var(--purple)"></i>Hours fasted</span><span>- - goal</span></div>`;
+  const bars = h.map((x, i) => {
+    const bx = pl + (i + off) * bw + 3, w = bw - 6, bh = Math.max(2, (H - pt - pb) * x.hours / max), by = H - pb - bh, r = Math.min(4, bh / 2, w / 2);
+    const barPath = `M${bx},${H - pb} V${by + r} Q${bx},${by} ${bx + r},${by} H${bx + w - r} Q${bx + w},${by} ${bx + w},${by + r} V${H - pb} Z`;
+    return `<path d="${barPath}" fill="var(--purple)" opacity=".92"/><line x1="${bx}" x2="${bx + w}" y1="${y(x.goalHours)}" y2="${y(x.goalHours)}" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="2 2" opacity=".55"/><text x="${bx + w / 2}" y="${H - 5}" text-anchor="middle">${new Date(x.start).getDate()}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hours fasted for your last ${h.length} fast${h.length === 1 ? '' : 's'}, oldest first: ${h.map((x) => fmtH(x.hours)).join(', ')}. Dashed line is each goal.">${g}${bars}</svg><div class="legend"><span><i style="background:var(--purple)"></i>Hours fasted</span><span><i class="lg dash" style="border-top-color:var(--text);opacity:.55"></i>Goal</span></div>`;
 }
 function updateFastLive() {
+  if (document.visibilityState === 'hidden') return;
   const run = runningFast(state); if (!run) return;
   const now = new Date(), el = now - new Date(run.start), hrs = el / 3.6e6, goal = run.goalHours;
   document.querySelectorAll('[data-fast-elapsed]').forEach((n) => { n.textContent = fmtClock(el); });
@@ -289,9 +361,24 @@ function updateFastLive() {
     ringEl.setAttribute('stroke-dashoffset', (c * (1 - Math.min(1, hrs / fastScale(goal)))).toFixed(2));
     ringEl.setAttribute('stroke', hrs >= goal ? 'var(--green)' : 'var(--purple)');
     if (sub) sub.innerHTML = subText(hrs, goal);
-    const st = fastStage(hrs);
-    $('[data-stage-label]').textContent = st.label; $('[data-stage-detail]').textContent = st.detail;
+    const st = fastStage(hrs), nxt = nextFastStage(hrs);
+    const sl = $('[data-stage-label]'), sd = $('[data-stage-detail]'), sn = $('[data-stage-next]');
+    if (sl) sl.textContent = st.label;
+    if (sd) sd.textContent = st.detail;
+    if (sn) sn.innerHTML = nxt ? `Next: <b>${esc(nxt.stage.label)}</b> in ${fmtH(nxt.remainH)}` : 'Deep fast active';
     document.querySelectorAll('[data-stage-h]').forEach((n) => n.classList.toggle('on', hrs >= +n.dataset.stageH));
+    document.querySelectorAll('.ft-step[data-tl-h]').forEach((el, idx) => {
+      const h0 = Number(el.dataset.tlH), nextH = FAST_STAGES[idx + 1] ? FAST_STAGES[idx + 1].fromH : Infinity;
+      const reached = hrs >= h0, cur = reached && hrs < nextH;
+      el.classList.toggle('on', reached); el.classList.toggle('cur', cur);
+      const dot = el.querySelector('.ft-dot'); if (dot) dot.textContent = reached ? '\u2713' : `${h0}h`;
+    });
+    const frw = $('[data-fast-reward]');
+    if (frw) {
+      const minH = state.settings.fastMinHours || 12, gNow = state.game ? ensureGame(state) : null, owl = gNow ? 1 + (petFx(gNow).focus || 0) : 1;
+      const nowF = Math.round(focusForFast(hrs, minH) * owl), goalF = Math.round(focusForFast(goal, minH) * owl);
+      frw.textContent = `${nowF > 0 ? `+${nowF} Focus earned` : `+${goalF} Focus at ${goal}h`} · +${Math.floor(hrs)}h egg warmth`;
+    }
   }
 }
 
@@ -326,14 +413,18 @@ function trendCard(t) {
   const sc = t.points.filter((p) => p.score != null).map((p) => p.score), lo = sc.length ? Math.floor(Math.min(...sc)) : 1, hi = Math.max(lo + 2, Math.ceil(Math.max(...sc, lo)));
   const W = 160, H = 56, px = 6, py = 6, n = t.points.length;
   const x = (i) => px + (n > 1 ? i * (W - 2 * px) / (n - 1) : (W - 2 * px) / 2), y = (v) => H - py - (H - 2 * py) * (v - lo) / (hi - lo);
-  let d = '', pen = false, dots = '';
+  let d = '', pen = false, dots = '', firstX = null, lastX = null;
   t.points.forEach((p, i) => {
     if (p.score == null) { pen = false; return; }
-    d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.score).toFixed(1)}`; pen = true;
-    dots += `<circle cx="${x(i).toFixed(1)}" cy="${y(p.score).toFixed(1)}" r="${p === last ? 4 : 2}" fill="var(--orange)"/>`;
+    const px_ = x(i).toFixed(1), py_ = y(p.score).toFixed(1);
+    if (firstX == null) firstX = px_;
+    lastX = px_;
+    d += `${pen ? 'L' : 'M'}${px_} ${py_}`; pen = true;
+    dots += `<circle cx="${px_}" cy="${py_}" r="${p === last ? 4 : 2}" fill="var(--orange)"${p === last ? ' stroke="var(--card)" stroke-width="1.5"' : ''}/>`;
   });
-  const svg = last ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lab)}"><path d="${d}" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>` : '<div class="muted">No sets in 8 weeks</div>';
-  return `<div class="tcard tappable" role="button" tabindex="0" data-act="trend" data-move="${esc(t.moveId)}" aria-label="${esc(`${t.name} trend: ${last ? head.replace(/&middot;/g, ',') : 'no sets in 8 weeks'}. Opens the detail chart`)}"><div class="nm">${esc(t.name)}</div><div class="tv tnum">${last ? head : '&nbsp;'}</div>${svg}</div>`;
+  const area = d && firstX != null ? `<path d="${d} L${lastX} ${H - py} L${firstX} ${H - py} Z" fill="var(--orange)" opacity=".11"/>` : '';
+  const svg = last ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lab)}"><line x1="${px}" x2="${W - px}" y1="${H - py}" y2="${H - py}" stroke="var(--line)" stroke-width="1"/>${area}<path d="${d}" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>` : '<div class="muted">No sets in 8 weeks</div>';
+  return `<div class="tcard tappable" role="button" tabindex="0" data-act="trend" data-move="${esc(t.moveId)}" aria-label="${esc(`${t.name} trend: ${last ? head.replace(/&middot;/g, ',') : 'no sets in 8 weeks'}. Opens the detail chart`)}"><div class="tcard-hd"><div class="nm">${esc(t.name)}</div><span class="chev" aria-hidden="true">&rsaquo;</span></div><div class="tv tnum">${last ? head : '&nbsp;'}</div>${svg}</div>`;
 }
 // Detail chart for one move: mean per session at the current level (dots), least-squares trend, dashed level-up mark. Earlier levels are faded, with a marker at each level-up.
 const dayMs = (d) => parseDate(d).getTime();
@@ -346,8 +437,8 @@ function trendChart(t, name) {
   const x = (d) => l + (t1 > t0 ? (dayMs(d) - t0) / (t1 - t0) : 0.5) * (W - l - r), y = (v) => H - b - (H - b - tp) * (v - lo) / (hi - lo);
   const ticks = [lo, Math.round((lo + hi) / 2), hi].filter((v, i, a) => a.indexOf(v) === i);
   let o = ticks.map((v) => `<line x1="${l}" x2="${W - r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${l - 5}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${v}</text>`).join('');
-  o += t.markers.map((i) => `<line x1="${(x(pts[i].date) - 0.5).toFixed(1)}" x2="${(x(pts[i].date) - 0.5).toFixed(1)}" y1="${tp}" y2="${H - b}" stroke="var(--muted)" stroke-width="1" opacity=".6"/><text x="${(x(pts[i].date) + 3).toFixed(1)}" y="${tp + 8}">Level ${pts[i].level + 1}</text>`).join('');
-  o += `<line x1="${l}" x2="${W - r}" y1="${y(t.max).toFixed(1)}" y2="${y(t.max).toFixed(1)}" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W - r}" y="${(y(t.max) - 4).toFixed(1)}" text-anchor="end" style="fill:var(--green-text)">Level up at ${t.max}${u}</text>`;
+  o += t.markers.map((i) => `<line x1="${(x(pts[i].date) - 0.5).toFixed(1)}" x2="${(x(pts[i].date) - 0.5).toFixed(1)}" y1="${tp}" y2="${H - b}" stroke="var(--muted)" stroke-width="1" opacity=".6"/><text x="${(x(pts[i].date) + 3).toFixed(1)}" y="${H - b - 4}">Level ${pts[i].level + 1}</text>`).join('');
+  o += `<line x1="${l}" x2="${W - r}" y1="${y(t.max).toFixed(1)}" y2="${y(t.max).toFixed(1)}" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W - r}" y="${Math.max(tp + 8, y(t.max) - 4).toFixed(1)}" text-anchor="end" style="fill:var(--green-text)">Level up at ${t.max}${u}</text>`;
   if (t.fit) o += `<path d="${t.cur.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)} ${y(t.fit[i]).toFixed(1)}`).join('')}" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
   o += pts.map((p, i) => `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.mean).toFixed(1)}" r="${i === pts.length - 1 ? 4 : 3}" fill="var(--orange)"${p.level === t.level ? '' : ' opacity=".3"'}/>`).join('');
   const dl = (d) => dmy(parseDate(d));
@@ -363,7 +454,7 @@ function trendSheet(id) {
   if (!t.enough) msg = `<p class="tmsg">Not enough data yet: ${t.cur.length} of ${t.need} sessions.</p>`;
   else if (t.flat) msg = `<p class="tmsg">Flat lately. Rest, sleep and full sessions help.</p>`;
   else msg = `<p class="tmsg"><b class="tnum">+${t.slope.toFixed(1)} ${word} a session</b></p>${t.top ? '<p class="tsub">You are on the top level. Aim for the max.</p>' : `<p class="tmsg">${t.est.over ? `${t.est.sessions}+ sessions to level up` : `About ${t.est.sessions} session${t.est.sessions === 1 ? '' : 's'} to level up`}</p><p class="tsub">A rough guide from your recent sessions, not a promise.</p>`}`;
-  return { title: esc(name), body: `<div class="ln muted" style="margin-bottom:10px">${esc(t.levelName)}${t.capped ? ` &middot; <span class="fit">Max ${t.max} (fits ${workSecOf()} s work)</span>` : ''}</div>${trendChart(t, name) || '<p class="muted">No sessions logged for this move yet.</p>'}${msg}` };
+  return { title: name, body: `<div class="ln muted" style="margin-bottom:10px">${esc(t.levelName)}${t.capped ? ` &middot; <span class="fit">Max ${t.max} (fits ${workSecOf()} s work)</span>` : ''}</div>${trendChart(t, name) || '<p class="muted">No sessions logged for this move yet.</p>'}${msg}` };
 }
 function evLabel(e) {
   const n = moveName(e.moveId), lv = levelName(e);
@@ -387,29 +478,42 @@ const fmtAmt = (n, unit) => unit !== 'sec' ? fmtN(n) : n < 60 ? `${n} s` : n < 6
 const noun = (id) => MOVE_NOUNS[id] || moveName(id);
 function repCard(today) {
   const rt = repTotals(state, today), key = repRange === 'all' ? 'allTime' : repRange;
-  const reps = rt.filter((m) => m.unit !== 'sec').reduce((a, m) => a + m.allTime, 0);
-  const sec = rt.filter((m) => m.unit === 'sec').reduce((a, m) => a + m.allTime, 0);
-  const head = !reps && !sec ? 'No reps yet' : `${fmtN(reps)} reps all time${sec ? ` + ${fmtAmt(sec, 'sec')} core` : ''}`;
+  const periodWord = repRange === 'week' ? 'this week' : repRange === 'month' ? 'in 30 days' : 'all time';
+  const reps = rt.filter((m) => m.unit !== 'sec').reduce((a, m) => a + m[key], 0);
+  const sec = rt.filter((m) => m.unit === 'sec').reduce((a, m) => a + m[key], 0);
+  const head = !reps && !sec ? `No reps ${periodWord}` : `${fmtN(reps)} reps ${periodWord}${sec ? ` + ${fmtAmt(sec, 'sec')} core` : ''}`;
   const seg = REP_RANGES.map(([id, l]) => `<button role="radio" aria-checked="${repRange === id}" class="${repRange === id ? 'on' : ''}" data-act="repRange" data-range="${id}">${l}</button>`).join('');
   const rows = rt.map((m) => {
     const open = repOpen.has(m.moveId), pid = `rt-${m.moveId}`;
     const lv = m.levels.length ? m.levels.map((l) => `<div class="rt-lv"><span>${esc(l.name)}</span><span class="tnum">${fmtAmt(l.allTime, m.unit)}</span></div>`).join('') : '<div class="rt-lv muted">Nothing logged yet.</div>';
     return `<div class="rt-item"><button class="rt-row" aria-expanded="${open}" aria-controls="${pid}" data-act="repRow" data-move="${esc(m.moveId)}"><span class="rt-nm">${esc(noun(m.moveId))}</span><span class="rt-num tnum">${fmtAmt(m[key], m.unit)}</span><span class="rt-chev" aria-hidden="true">&rsaquo;</span></button>
-      <div class="rt-lvs" id="${pid}" role="group" aria-label="${esc(noun(m.moveId))} by level, all time"${open ? '' : ' hidden'}>${lv}</div></div>`;
+      <div class="rt-lvs" id="${pid}" role="group" aria-label="${esc(noun(m.moveId))} by level, all time"${open ? '' : ' hidden'}><div class="rt-lv muted" style="font-size:0.7rem">All-time by level</div>${lv}</div></div>`;
   }).join('');
   return `<div class="section"><h2 class="title">Rep totals</h2><div class="reps"><p class="rt-head tnum">${head}</p>
     <div class="seg" role="radiogroup" aria-label="Rep totals period">${seg}</div>${rows}<p class="rt-note">Both sides counted. Core shows time held.</p></div></div>`;
 }
 // Segmented ladder: done steps full, current step part filled, the rest empty.
 const ladder = (m) => Array.from({ length: m.levelsTotal }, (_, i) => `<span><i style="width:${i < m.idx ? 100 : i === m.idx ? Math.round(m.frac * 100) : 0}%"></i></span>`).join('');
+function recentSessionsCard() {
+  const list = (state.sessions || []).slice(-10).reverse();
+  const rows = list.length ? list.map((s) => {
+    const sets = (s.sets || []).length;
+    const reps = (s.sets || []).filter((x) => (getMove(x.moveId) || {}).unit !== 'sec').reduce((a, x) => a + (Number(x.reps) || 0), 0);
+    return `<button class="sess-row" data-act="viewSess" data-id="${esc(s.id)}"><div class="sess-main"><div class="sess-t">${esc(dayShort[s.dayId] || s.dayId || 'Session')}${s.minimum ? ' &middot; Minimum' : ''}</div><div class="sess-s">${esc(dmy(parseDate(s.date)))} &middot; ${sets} sets</div></div><span class="sess-r">${reps ? `${reps} reps` : `${s.minutes || sets} min`} &rsaquo;</span></button>`;
+  }).join('') : '<div class="empty">Completed sessions will appear here.</div>';
+  return `<div class="section"><h2 class="title">Recent sessions</h2><div class="card-list">${rows}</div></div>`;
+}
 function viewFitness() {
-  const mp = moveProgress(state), today = todayStr();
+  const mp = moveProgress(state), today = todayStr(), plan = sessionPlan(state);
   const done = computeStreak(trainingDates(state), today).doneToday;
-  return `${sessionHero(done)}<div class="section"><h2 class="title">Levels</h2>
-    ${mp.map((m) => `<div class="lvl${lvlAttrs(m)}><div class="top"><span class="nm">${esc(m.name)}</span><span class="tg">${m.idx === m.levelsTotal - 1 && m.frac === 1 ? '<span class="mastered">Mastered</span> ' : ''}Target ${m.target}/${m.range[1]}${m.unit === 'sec' ? 's' : ''}</span></div>
-    <div class="ln">Level ${m.level + 1} of ${m.levelsTotal} &middot; ${esc(m.levelName)}${m.best ? ` &middot; best ${m.best}` : ''}</div>${m.capped ? `<div class="fit">Max ${m.range[1]} (fits ${workSecOf()} s work)</div>` : ''}<div class="ladder" aria-hidden="true">${ladder(m)}</div></div>`).join('')}</div>
-  ${repCard(today)}
-  <div class="section"><h2 class="title">Progress by move</h2><p class="chartsum">Your place on each ladder. Steps up are level-ups.</p><div class="trends">${moveTrend(state, today, 8).map(trendCard).join('')}</div></div>`;
+  const nextBar = `<div class="section"><button class="fit-next-bar" data-act="startSession"><div><div class="fn-k">${done ? 'DONE TODAY · TRAIN AGAIN' : 'NEXT IN ROTATION'}</div><div class="fn-t">${esc(plan.dayName)} &middot; EMOM ${plan.minutes}</div></div><span class="fn-cta">Start &rsaquo;</span></button></div>`;
+  const left = `${nextBar}<div class="section"><h2 class="title">Levels</h2><div class="card-list">
+    ${mp.map((m) => { const hasGuide = !isGuidePending(m.moveId, m.level), mastered = m.idx === m.levelsTotal - 1 && m.frac === 1; return `<div class="lvl${lvlAttrs(m)}><div class="top"><span class="nm">${esc(m.name)}${hasGuide ? '<span class="lvl-form-tag" aria-hidden="true">Form &rsaquo;</span>' : ''}</span><span class="tg tnum">${mastered ? '<span class="mastered">Mastered</span> ' : ''}Target ${m.target}/${m.range[1]}${m.unit === 'sec' ? 's' : ''}</span></div>
+    <div class="ln">Level ${m.level + 1} of ${m.levelsTotal} &middot; ${esc(m.levelName)}${m.best ? ` &middot; best ${m.best}` : ''}</div>${m.capped ? `<div class="fit">Max ${m.range[1]} (fits ${workSecOf()} s work)</div>` : ''}<div class="ladder${mastered ? ' done' : ''}" aria-hidden="true">${ladder(m)}</div></div>`; }).join('')}</div></div>`;
+  const right = `${repCard(today)}
+  <div class="section"><h2 class="title">Progress by move</h2><p class="chartsum">Your place on each ladder. Steps up are level-ups.</p><div class="trends">${moveTrend(state, today, 8).map(trendCard).join('')}</div></div>
+  ${recentSessionsCard()}`;
+  return `<div class="bento-2"><div class="bento-main">${left}</div><div class="bento-side">${right}</div></div>`;
 }
 /* ---------- monthly recap ---------- */
 // The card is drawn on demand (Progress tab only) and cached by month and a signature of its data, so a re-render never redraws it.
@@ -451,18 +555,29 @@ async function recapOut(ym, share) {
     saveBlob(blob, name); if (!share) toast('Image saved.');
   } catch (e) { if (!(e && e.name === 'AbortError')) toast('Could not share. Try Save image.'); }
 }
+function milestonesSection() {
+  const list = computeMilestones(state, new Date());
+  const doneN = list.filter((m) => m.done).length;
+  return `<div class="section"><div class="tw-sec-head"><h2 class="title">Milestones</h2><span class="small muted tnum">${doneN}/${list.length} unlocked</span></div>
+    <div class="ms-grid">${list.map((m) => `<div class="ms-card${m.done ? ' done' : ''}">
+      <div class="ms-top"><span class="ms-nm">${esc(m.name)}</span><span class="ms-val tnum">${m.done ? 'Done' : `${fmtN(m.current)}/${fmtN(m.target)}${m.unit}`}</span></div>
+      <div class="ms-desc">${esc(m.desc)}</div>
+      <div class="tw-prog" role="progressbar" aria-label="${esc(m.name)}" aria-valuemin="0" aria-valuemax="${m.target}" aria-valuenow="${m.current}"><i style="width:${Math.round(m.pct * 100)}%"></i></div>
+    </div>`).join('')}</div></div>`;
+}
 function viewProgress() {
   const today = todayStr();
   const tdates = trainingDates(state), fdates = fastingDates(state);
   const ev = recentEvents(state, 10);
   const trSt = computeStreak(tdates, today, restFn(state.settings)), fsSt = computeStreak(fdates, today);
   const trN = daysIn(tdates, 7, today), fsN = daysIn(fdates, 7, today);
-  return `${recapSection()}<div class="section"><h2 class="title">Highlights</h2><div class="feed">${ev.map((e) => { const [c, ic, t] = evLabel(e); return `<div class="ev"><div class="bd ${c}">${ic}</div><div><div>${t}</div><div class="when">${esc(dmy(new Date(e.at)))}</div></div></div>`; }).join('') || '<div class="empty">Your level-ups and personal bests will show here.</div>'}</div></div>
-  <div class="section"><h2 class="title">Consistency</h2>
-    <div class="heat"><div class="hh"><span>Training</span><span class="muted">Best ${trSt.longest}</span></div><p class="chartsum">${trN} of the last 7 days.</p>${heatSvg(tdates, 'var(--green)', 'Training')}
+  const consistency = `<div class="section"><h2 class="title">Consistency</h2>
+    <div class="heat"><div class="hh"><span>Training</span><span class="muted tnum">Best ${trSt.longest}</span></div><p class="chartsum">${trN} of the last 7 days.</p>${heatSvg(tdates, 'var(--green)', 'Training')}
     <div class="legend"><span><i style="background:var(--green)"></i>Trained</span><span><i style="background:var(--restday)"></i>Planned rest day</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div>
-    <div class="heat"><div class="hh"><span>Fasting</span><span class="muted">Best ${fsSt.longest}</span></div><p class="chartsum">${fsN} of the last 7 days.</p>${heatSvg(fdates, 'var(--purple)', 'Fasting')}
+    <div class="heat"><div class="hh"><span>Fasting</span><span class="muted tnum">Best ${fsSt.longest}</span></div><p class="chartsum">${fsN} of the last 7 days.</p>${heatSvg(fdates, 'var(--purple)', 'Fasting')}
     <div class="legend"><span><i style="background:var(--purple)"></i>Fasted</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div></div>`;
+  const highlights = `<div class="section"><h2 class="title">Highlights</h2><div class="feed card-list">${ev.map((e) => { const [c, ic, t] = evLabel(e); return `<div class="ev"><div class="bd ${c}">${ic}</div><div><div>${t}</div><div class="when">${esc(dmy(new Date(e.at)))}</div></div></div>`; }).join('') || '<div class="empty">Your level-ups and personal bests will show here.</div>'}</div></div>`;
+  return `<div class="bento-2"><div class="bento-main">${consistency}${highlights}</div><div class="bento-side">${milestonesSection()}${recapSection()}</div></div>`;
 }
 
 /* ---------- sheets ---------- */
@@ -474,22 +589,28 @@ function sheetHtml() {
   if (sheet.type === 'settings') {
     title = 'Settings';
     const hoursOpts = (cur, list) => list.map((h) => `<option value="${h}" ${h === cur ? 'selected' : ''}>${h} hours</option>`).join('');
-    body = `<div class="field"><label>Session length</label><span class="muted">${s.sessionMinutes} min</span></div>
-      <div class="field"><label for="sfmin">Fast counts after</label><select id="sfmin" data-change="fastMin">${hoursOpts(s.fastMinHours, [8, 10, 12, 13, 14, 16])}</select></div>
-      <div class="field"><label for="sfgoal">Default fast goal</label><select id="sfgoal" data-change="fastGoal">${hoursOpts(s.fastGoalHours, [...new Set([12, 13, 14, 16, 18, 20, 24, s.fastGoalHours])].sort((a, b) => a - b))}</select></div>
+    body = `<div class="set-grp">Training</div>
+      <div class="field"><label>Session length</label><span class="muted">${s.sessionMinutes} min</span></div>
       <div class="field"><label for="swork">Work time each minute</label><select id="swork" data-change="workSec">${WORK_SEC_CHOICES.map((w) => `<option value="${w}" ${w === workSecOf() ? 'selected' : ''}>${w} s work &middot; ${60 - w} s rest</option>`).join('')}</select></div>
       <div class="field restf"><label id="rdl">Rest days</label><p class="small muted">Pick up to ${MAX_REST_DAYS}. On a rest day your training streak is safe. Training on one still counts.</p>
         <div class="restchips" role="group" aria-labelledby="rdl">${DOW.map((d, i) => { const on = (s.restDays || []).includes(i), full = !on && (s.restDays || []).length >= MAX_REST_DAYS; return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="restDay" data-d="${i}" ${full ? 'disabled' : ''}>${d}</button>`; }).join('')}</div></div>
       <div class="field"><label>Sound</label>${toggle(s.soundOn, 'toggleSound')}</div>
       <div class="field"><label>I have a pull-up bar</label>${toggle(s.pullupBar, 'toggleBar')}</div>
+      <div class="set-grp">Fasting</div>
+      <div class="field"><label for="sfmin">Fast counts after</label><select id="sfmin" data-change="fastMin">${hoursOpts(s.fastMinHours, [8, 10, 12, 13, 14, 16])}</select></div>
+      <div class="field"><label for="sfgoal">Default fast goal</label><select id="sfgoal" data-change="fastGoal">${hoursOpts(s.fastGoalHours, [...new Set([12, 13, 14, 16, 18, 20, 24, s.fastGoalHours])].sort((a, b) => a - b))}</select></div>
+      <div class="set-grp">Data &amp; Backup</div>
       <div class="field"><label>Last backup</label><span class="muted">${s.lastBackupAt ? esc(dmy(new Date(s.lastBackupAt))) : 'Never'}</span></div>
       <div class="field"><label>Storage</label><span class="muted">${esc(persistState)}</span></div>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
-        <button class="btn soft block" data-act="export">Export backup</button>
-        <button class="btn soft block" data-act="import">Import backup</button>
-        <input type="file" id="importFile" accept="application/json,.json" hidden>
-        <button class="btn soft block red-text" data-act="reset">Reset all data</button></div>
-      ${snaps.length ? `<h4 style="margin:18px 0 6px">Restore from snapshot</h4>${snaps.map((x) => `<button class="field" style="width:100%;text-align:left" data-act="restoreSnap" data-key="${esc(x.key)}"><label>${esc(x.date)}${x.label === 'daily' ? '' : ` &middot; ${esc(x.label)}`}</label><span class="muted">${esc(fmtSize(x.size || 0))}</span></button>`).join('')}` : ''}
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+        <button class="btn sec block" data-act="export">Export backup</button>
+        <button class="btn sec block" data-act="import">Import backup</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden></div>
+      ${snaps.length ? `<div class="set-grp">Restore from snapshot</div>${snaps.map((x) => `<button class="field" style="width:100%;text-align:left" data-act="restoreSnap" data-key="${esc(x.key)}"><label>${esc(x.date)}${x.label === 'daily' ? '' : ` &middot; ${esc(x.label)}`}</label><span class="muted">${esc(fmtSize(x.size || 0))}</span></button>`).join('')}` : ''}
+      <div class="set-grp">Preview &amp; Reset</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+        <button class="btn sec block" data-act="loadDemo">Load 28-day demo data</button>
+        <button class="btn sec block red-text" data-act="reset">Reset all data</button></div>
       <p class="small muted" style="text-align:center;margin-top:14px">All data stays on this phone.</p>`;
   } else if (sheet.type === 'gear') {
     const r = gearSheet(ensureGame(state), sheet.slot, sheet.msg, sheet.id ?? null, sheet.hl || ''); sheet.hl = ''; title = r.title; body = r.body;
@@ -503,11 +624,29 @@ function sheetHtml() {
     title = 'Quick log';
     const run = runningFast(state);
     body = `<div class="menu"><button data-act="startSession">${I.today} Start today's session</button><button data-act="startMin">${I.bolt} Minimum day (3 min)</button>
-      <button data-act="${run ? 'endFast' : 'startFast'}">${I.fast} ${run ? 'End fast' : 'Start fast'}</button></div>`;
+      <button data-act="${run ? 'endFast' : 'startFastNow'}">${I.fast} ${run ? 'End fast' : 'Start fast'}</button></div>`;
   } else if (sheet.type === 'goal') {
     title = 'Fast goal';
     body = `<div class="field"><label for="gh">Goal (hours)</label><input id="gh" type="number" inputmode="decimal" min="1" max="72" step="0.5" value="${+curGoal()}"></div>
       <button class="btn block" data-act="saveGoal" style="margin-top:14px">Save</button>`;
+  } else if (sheet.type === 'endFast') {
+    const run = runningFast(state); if (!run) return '';
+    const hrs = Math.max(0, (Date.now() - new Date(run.start)) / 3.6e6);
+    title = 'End fast';
+    body = `<p class="small muted" style="margin:0 0 10px">Elapsed: <b class="tnum">${fmtH(hrs)}</b>${hrs < 1 ? ' &middot; Short fasts can be discarded so they do not affect your average.' : ''}</p>
+      <div class="field"><label for="endfe">Ended</label><input id="endfe" type="datetime-local" value="${toLocalInput(new Date().toISOString())}" max="${toLocalInput(new Date().toISOString())}"></div>
+      <div class="field" style="display:block"><label>How did it feel?</label><div class="moods" style="margin-top:8px">${['&#128542;', '&#128528;', '&#128578;', '&#128513;', '&#129321;'].map((e, i) => `<button data-act="mood" data-m="${i + 1}" class="${sheet.mood === i + 1 ? 'on' : ''}">${e}</button>`).join('')}</div></div>
+      <div class="field" style="display:block"><label for="endfn">Note</label><textarea id="endfn" class="note-in" placeholder="Optional note..."></textarea></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+        <button class="btn block" data-act="saveEndFast">Save fast</button>
+        <button class="btn sec block red-text" data-act="discardFast">Discard fast</button></div>`;
+  } else if (sheet.type === 'sessDetail') {
+    const ss = (state.sessions || []).find((x) => x.id === sheet.id); if (!ss) return '';
+    title = `${dayShort[ss.dayId] || ss.dayId || 'Session'} · ${dmy(parseDate(ss.date))}`;
+    const rows = (ss.sets || []).map((x) => ({ name: moveName(x.moveId), lvl: levelName(x), side: x.side || null, reps: x.reps, est: !!x.est, unit: (getMove(x.moveId) || {}).unit }));
+    body = `<p class="small muted" style="margin:0 0 10px">${ss.minimum ? 'Minimum day' : `EMOM ${ss.minutes || rows.length}`} &middot; ${rows.length} sets</p>
+      <div class="sumsets">${sumGroups(rows).map((g) => `<div class="sgrow"><div class="sgname">${esc(g.name)}<div class="small muted">${esc(g.lvl)}${g.side ? ' &middot; ' + sideWord(g.side) : ''}</div></div><div class="sgreps tnum">${g.sets.map((r) => `<span class="${r.est ? 'est' : ''}">${r.reps}${r.unit === 'sec' ? 's' : ''}</span>`).join('<span class="sep" aria-hidden="true"> &middot; </span>')}</div></div>`).join('')}</div>
+      <div style="margin-top:18px"><button class="btn sec block red-text" data-act="delSess" data-id="${esc(ss.id)}">Delete session</button></div>`;
   } else if (sheet.type === 'editFast') {
     const f = state.fasts.find((x) => x.id === sheet.id); if (!f) return '';
     title = 'Edit fast';
@@ -518,13 +657,49 @@ function sheetHtml() {
       <div class="field" style="display:block"><label for="efn">Note</label><textarea id="efn" class="note-in">${esc(f.note)}</textarea></div>
       <div class="actions" style="justify-content:space-between"><button class="btn" data-act="saveFast">Save</button><button class="link red" data-act="delFast">Delete</button></div>`;
   }
-  return `<div class="scrim" data-act="closeSheet"></div><div class="sheet${sheet.type === 'inv' ? ' inv' : ''}" role="dialog" aria-label="${title}"><div class="grab"></div><div class="sh-head"><h3>${title}</h3><button class="avatar" data-act="closeSheet" aria-label="Close" style="width:32px;height:32px">${I.x.replace('class="ic"', 'class="ic sm"')}</button></div><div class="sh-body">${body}</div></div>`;
+  return { title, body, isInv: sheet.type === 'inv' };
+}
+let sheetPrevFocus = null;
+function bindSheetDrag(box) {
+  const head = $('.sh-head', box), grab = $('.grab', box);
+  let y0 = 0, dy = 0, active = false;
+  const start = (e) => { if (e.target.closest('button')) return; active = true; y0 = e.clientY; dy = 0; box.style.transition = 'none'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } };
+  const move = (e) => { if (!active) return; dy = Math.max(0, e.clientY - y0); box.style.transform = `translate(-50%, ${dy}px)`; };
+  const end = () => {
+    if (!active) return; active = false;
+    if (dy > 90) { act.closeSheet(); return; }
+    box.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; box.style.transform = 'translate(-50%, 0)';
+    setTimeout(() => { if (box) { box.style.transition = ''; box.style.transform = ''; } }, 230);
+  };
+  for (const h of [head, grab]) if (h) { h.onpointerdown = start; h.onpointermove = move; h.onpointerup = end; h.onpointercancel = end; }
 }
 function renderSheet() {
-  const root = $('#sheet-root'), old = $('.sh-body', root), sc = old ? old.scrollTop : 0;
-  unmountInv(); root.innerHTML = sheetHtml();
-  const nb = $('.sh-body', root); if (nb) nb.scrollTop = sc;
-  document.body.classList.toggle('lock', !!sheet || !!sess);
+  const root = $('#sheet-root');
+  if (!sheet) {
+    unmountInv(); root.innerHTML = '';
+    document.body.classList.toggle('lock', !!sess);
+    if (sheetPrevFocus && sheetPrevFocus.focus && document.contains(sheetPrevFocus)) { sheetPrevFocus.focus({ preventScroll: true }); }
+    sheetPrevFocus = null;
+    return;
+  }
+  const data = sheetHtml(); if (!data || !data.title) { sheet = null; renderSheet(); return; }
+  const existing = $('.sheet', root);
+  if (existing) {
+    // Patch in place so toggles/forge never replay the slide-up entrance animation
+    const old = $('.sh-body', existing), sc = old ? old.scrollTop : 0;
+    unmountInv();
+    existing.classList.toggle('inv', !!data.isInv);
+    existing.setAttribute('aria-label', data.title);
+    const h3 = $('.sh-head h3', existing); if (h3) h3.textContent = data.title;
+    if (old) { old.innerHTML = data.body; old.scrollTop = sc; }
+  } else {
+    sheetPrevFocus = document.activeElement;
+    unmountInv();
+    root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet${data.isInv ? ' inv' : ''}" role="dialog" aria-modal="true" aria-label="${esc(data.title)}" tabindex="-1"><div class="grab"></div><div class="sh-head"><h3>${esc(data.title)}</h3><button class="sh-close" data-act="closeSheet" aria-label="Close">${I.x.replace('class="ic"', 'class="ic sm"')}</button></div><div class="sh-body">${data.body}</div></div>`;
+    const box = $('.sheet', root);
+    if (box) { bindSheetDrag(box); box.focus({ preventScroll: true }); }
+  }
+  document.body.classList.toggle('lock', true);
   if (sheet && sheet.type === 'inv') mountInv(state, sheet);
 }
 
@@ -558,8 +733,15 @@ function beep(freq = 660, dur = 0.12, vol = 0.5) {
   } catch (e) { /* ignore */ }
 }
 // start/minute: a slot begins. tick: 3-2-1. rest: work ends. end: session over.
-const liveTone = (ok) => { if (ok) { beep(784, 0.15); setTimeout(() => beep(1047, 0.3), 160); } else beep(247, 0.5, 0.4); };   // boss fight: win, lose
+const liveTone = (ok) => { if (ok) { beep(784, 0.15); setTimeout(() => beep(1047, 0.3), 160); haptic([20, 40, 35]); } else { beep(247, 0.5, 0.4); haptic(50); } };   // boss fight: win, lose
 const BEEP = { start: [988, 0.25], minute: [988, 0.3], tick: [440, 0.08], rest: [523, 0.4], end: [784, 0.6] };
+const haptic = (p = 12) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* ignore */ } };
+function sfx(kind) {
+  unlockAudio();
+  if (kind === 'buy') { beep(660, 0.06, 0.22); haptic(8); }
+  else if (kind === 'forge') { beep(520, 0.07, 0.25); setTimeout(() => beep(880, 0.1, 0.22), 75); haptic([10, 20, 12]); }
+  else if (kind === 'hatch') { beep(587, 0.09, 0.28); setTimeout(() => beep(784, 0.11, 0.28), 90); setTimeout(() => beep(1047, 0.2, 0.3), 190); haptic([15, 30, 25]); }
+}
 async function lockScreen() {
   try {
     if (!('wakeLock' in navigator)) throw new Error('none');
@@ -595,10 +777,22 @@ function markTouched(i) {
   document.querySelectorAll('.samebtn').forEach((b) => { if (slotOf(b.dataset.w) === i) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.textContent = '\u2713 Logged'; } });
 }
 const slotOf = (w) => (w === 'log' ? sess.idx : sess.idx - 1);
+function syncThemeColor(mode = null) {
+  const dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  const col = mode === 'work' ? (dark ? '#A33118' : '#B54322') : mode === 'rest' ? (dark ? '#0D1A2B' : '#E6EFF9') : (dark ? '#0D0F12' : '#F5F6F8');
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', col); });
+}
 // One tap to log a set that matched the pre-filled value (else only -/+ or typing would count it).
-function sameBtn(w) { const on = !!(sess.touched && sess.touched[slotOf(w)]); return `<button class="samebtn${on ? ' on' : ''}" data-act="same" data-w="${w}" aria-pressed="${on}">${on ? '&#10003; Logged' : '&#10003; Same'}</button>`; }
+function sameBtn(w) {
+  const i = slotOf(w), on = !!(sess.touched && sess.touched[i]);
+  const sl = sess.plan.slots[i], pm = sl && sess.plan.moves.find((m) => m.moveId === sl.moveId);
+  const val = sess.logs && sess.logs[i] != null ? sess.logs[i] : (pm ? pm.target : '');
+  const u = pm && pm.unit === 'sec' ? 's' : ' reps';
+  return `<button class="samebtn${on ? ' on' : ''}" data-act="same" data-w="${w}" aria-pressed="${on}">${on ? '&#10003; Logged' : `&#10003; Log ${val}${u}`}</button>`;
+}
 function closeSession() {
   clearInterval(ticker); ticker = null; unlockScreen(); sess = null; clearLive();
+  syncThemeColor(null);
   $('#overlay').hidden = true; $('#overlay').innerHTML = ''; $('#overlay').classList.remove('rest', 'work'); document.body.classList.remove('lock'); render();
 }
 const unitWord = (m) => m.unit === 'sec' ? 'seconds' : 'reps';
@@ -628,8 +822,11 @@ function sumGroups(rows) {
 function renderSession() {
   const o = $('#overlay'); if (!sess) return;
   const s = sess, p = s.plan;
-  if (s.phase !== 'run') o.classList.remove('rest', 'work');
-  let top = `<div class="ov-top"><span class="kicker">${esc(p.dayName)} &middot; ${s.minimum ? 'Minimum day' : 'EMOM ' + p.minutes}</span><button class="x" data-act="${s.phase === 'run' ? 'endEarly' : 'closeSess'}" aria-label="Close">${I.x}</button></div>`;
+  if (s.phase !== 'run') { o.classList.remove('rest', 'work'); syncThemeColor(null); }
+  const topBtn = s.phase === 'run'
+    ? `<button class="x" data-act="sessSound" aria-label="${state.settings.soundOn ? 'Mute sound' : 'Unmute sound'}" aria-pressed="${state.settings.soundOn}">${state.settings.soundOn ? '&#128266;' : '&#128263;'}</button>`
+    : `<button class="x" data-act="closeSess" aria-label="Close">${I.x}</button>`;
+  let top = `<div class="ov-top"><span class="kicker">${esc(p.dayName)} &middot; ${s.minimum ? 'Minimum day' : 'EMOM ' + p.minutes}</span>${topBtn}</div>`;
   let mid = '', bot = '';
   if (s.phase === 'calib') {
     const c = s.calib, lvl = levelOf(c.id, c.level), r = c.result;
@@ -661,21 +858,25 @@ function renderSession() {
     const side = slot.side ? ` &middot; ${sideWord(slot.side)}` : '';
     const label = `<div class="kicker" id="minLabel">Minute ${s.idx + 1} of ${p.minutes}${side}${s.pausedAt ? ' &middot; Paused' : ''}</div>`;
     const warn = s.wlOk === false ? '<div class="warn" style="align-self:center">Keep your screen on manually.</div>' : '';
+    const emomRing = `<div class="emom-ring-wrap">${ring({ r: 84, stroke: 8, pct: 1, color: s.ph === 'work' ? '#fff' : 'var(--blue-text)', size: 184, attr: 'id="emom-ring"' })}<div class="emom-ring-in"><div class="phaselabel">${s.ph === 'work' ? 'Work' : 'Rest'}</div><div class="timer" id="timer">--:--</div></div></div>`;
     if (s.ph === 'work') {
       const effort = pm.rir2 ? 'Stop about 2 reps before failure.' : 'Max out with good form. Stop when the next rep would break form.';
       const beat = pm.unit === 'sec' ? `Hold up to ${s.workSec} s` : `Beat ${pm.target}`;
-      mid = `${label}<div class="phaselabel">Work</div><div class="timer" id="timer">--:--</div><div class="dots">${dots}</div>
+      mid = `${label}${emomRing}<div class="dots">${dots}</div>
       <div class="mname">${esc(pm.name)}</div><div class="lname">${esc(pm.levelName)} ${formChip(pm.moveId, pm.level, pm.levelName)}</div><div class="cue">${esc(pm.cue)}</div>
       <div class="cue">${effort}</div>
       <div class="target" style="margin-top:8px">${beat}</div>
       ${prev ? `<div class="prevrow"><span>Last set</span>${stepperHtml('prev', s.logs[s.idx - 1], true)}${sameBtn('prev')}</div>` : ''}${warn}`;
     } else {
-      mid = `${label}<div class="phaselabel">Rest</div><div class="timer" id="timer">--:--</div><div class="dots">${dots}</div>
-      <div class="kicker" style="margin-top:12px">${pm.unit === 'sec' ? 'Seconds held' : 'Reps this set'}</div>${stepperHtml('log', s.logs[s.idx])}${sameBtn('log')}
+      const unitStep = pm.unit === 'sec' ? 5 : 1;
+      const qchips = `<div class="qreps" role="group" aria-label="Quick rep adjustments">${[-2, 0, 2].map((k) => `<button class="qrep" data-act="qrep" data-d="${k * unitStep}" data-target="${k === 0 ? pm.target : ''}">${k === 0 ? `Target (${pm.target})` : (k > 0 ? `+${k * unitStep}` : `${k * unitStep}`)}</button>`).join('')}</div>`;
+      mid = `${label}${emomRing}<div class="dots">${dots}</div>
+      <div class="kicker" style="margin-top:4px">${pm.unit === 'sec' ? 'Seconds held' : 'Reps this set'}</div>${stepperHtml('log', s.logs[s.idx])}${qchips}${sameBtn('log')}
       <div class="nextup" id="nextup">${nx}</div>${warn}`;
     }
     bot = `<div class="two"><button class="btn soft" data-act="pause">${s.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn soft" data-act="endEarly">End early</button></div>`;
     o.classList.toggle('rest', s.ph === 'rest'); o.classList.toggle('work', s.ph === 'work');
+    syncThemeColor(s.ph);
   } else if (s.phase === 'summary') {
     const sm = s.summary;
     mid = `<div class="celebrate">${sm.events.length ? '&#127881;' : '&#9989;'}</div><div class="mname">${sm.minimum ? 'Minimum day done' : 'Session done'}</div>
@@ -688,7 +889,11 @@ function renderSession() {
       ${(sm.pieces || []).map((p) => `<div class="evcard"><span aria-hidden="true">&#9876;</span> ${p.kind === 'upgrade' ? 'Duplicate upgraded your' : 'New set piece:'} ${esc(setLabel(p))}</div>`).join('')}
       ${sm.keys > 0 ? `<div class="evcard"><span aria-hidden="true">&#128273;</span> +${sm.keys} boss key${sm.keys === 1 ? '' : 's'} earned</div>` : ''}
 `;
-    bot = `${sm.fight ? '<button class="btn block" data-act="fightBoss"><span aria-hidden="true">&#9876;</span> Fight the boss</button>' : ''}${sm.sweat > 0 ? `<div class="two"><button class="btn soft" data-act="closeSess">Done</button><button class="btn ${sm.fight ? 'soft' : ''}" data-act="toTower">Open Tower</button></div>` : `<button class="btn block ${sm.fight ? 'soft' : ''}" data-act="closeSess">Done</button>`}`;
+    bot = sm.fight
+      ? `<div class="two"><button class="btn soft" data-act="closeSess">Done</button><button class="btn" data-act="fightBoss"><span aria-hidden="true">&#9876;</span> Fight boss</button></div>`
+      : sm.sweat > 0
+        ? `<div class="two"><button class="btn soft" data-act="closeSess">Done</button><button class="btn" data-act="toTower">Open Tower</button></div>`
+        : `<button class="btn block" data-act="closeSess">Done</button>`;
   }
   const scroll = o.firstElementChild ? o.firstElementChild.scrollTop : 0;
   o.innerHTML = `<div class="ov">${top}<div class="ov-mid">${mid}</div><div class="ov-bot">${bot}</div></div>`;
@@ -719,9 +924,17 @@ function tickSession() {
     if (!s.pausedAt) beep(...(newSlot ? BEEP.minute : BEEP.rest));
     persistLive(); renderSession(); return;
   }
-  const rem = Math.ceil(((ph === 'work' ? workMs : 60000) - within) / 1000);
+  const phaseDurMs = ph === 'work' ? workMs : (60000 - workMs);
+  const remMs = Math.max(0, (ph === 'work' ? workMs : 60000) - within);
+  const rem = Math.ceil(remMs / 1000);
   const t = $('#timer');
   if (t) { t.textContent = `${pad(Math.floor(rem / 60))}:${pad(rem % 60)}`; t.classList.toggle('low', rem <= 3); }
+  const er = $('#emom-ring');
+  if (er) {
+    const c = parseFloat(er.getAttribute('stroke-dasharray')) || 527.79;
+    const pct = Math.max(0, Math.min(1, remMs / Math.max(1, phaseDurMs)));
+    er.setAttribute('stroke-dashoffset', (c * (1 - pct)).toFixed(2));
+  }
   if (!s.pausedAt && rem <= 3 && s.lastTick !== rem) { s.lastTick = rem; beep(...BEEP.tick); }
 }
 function finishRun(completed) {
@@ -796,9 +1009,31 @@ async function doImport(file) {
   } catch (e) { toast('That file is not a valid backup.'); }
 }
 
+const tabScroll = new Map();
 /* ---------- actions ---------- */
 const act = {
-  tab: (el) => { tab = el.dataset.tab; sheet = null; render(); window.scrollTo(0, 0); },
+  tab: (el) => {
+    const next = el.dataset.tab;
+    if (next === tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    tabScroll.set(tab, window.scrollY || 0);
+    if (tab === 'fast') fastBackdate = 'now';
+    tab = next; sheet = null; render();
+    window.scrollTo(0, tabScroll.get(tab) || 0);
+  },
+  towerSub: (el) => { setTowerSub(el.dataset.sub); refreshTowerUi(state); },
+  viewSess: (el) => { sheet = { type: 'sessDetail', id: el.dataset.id }; renderSheet(); },
+  delSess: async (el) => {
+    const id = el.dataset.id; if (!id) return;
+    if (await ask({ title: 'Delete this session?', message: 'It will be removed from your history.', confirmLabel: 'Delete session', destructive: true })) {
+      sheet = null; commit(deleteSession(state, id)); toast('Session deleted.');
+    }
+  },
+  sessSound: () => {
+    state = withSettings(state, { soundOn: !state.settings.soundOn });
+    try { save(state); } catch (e) { /* ignore */ }
+    if (state.settings.soundOn) unlockAudio();
+    renderSession();
+  },
   settings: () => { unmountTower(); sheet = { type: 'settings' }; renderSheet(); refreshSnaps(); },
   restoreSnap: async (el) => {
     const x = snaps.find((q) => q.key === el.dataset.key); if (!x) return;
@@ -818,7 +1053,7 @@ const act = {
   fightBoss: () => { unlockAudio(); const g = ensureGame(state), b = fightFloor(g); liveBoss = b; tab = 'tower'; sheet = null; closeSession(); window.scrollTo(0, 0); },
   lootEquip: (el) => { const g = ensureGame(state), it = findItem(g, Number(el.dataset.id)); if (!it) return; const m = equipMsg(g, it); if (equip(g, it.id)) { save(state); refreshTowerUi(state); closeLoot(); toast(m); } },
   lootKeep: () => closeLoot(),
-  hatchEgg: () => { const r = hatchEgg(ensureGame(state)); if (!r) return; save(state); refreshTowerUi(state); sheet = { type: 'pet', ...r }; renderSheet(); },
+  hatchEgg: () => { const r = hatchEgg(ensureGame(state)); if (!r) return; sfx('hatch'); save(state); refreshTowerUi(state); renderChrome(); sheet = { type: 'pet', ...r }; renderSheet(); },
   setPet: (el) => { if (setPet(ensureGame(state), el.dataset.id)) { save(state); refreshTowerUi(state); toast(`${petName(el.dataset.id)} is now your active pet.`); } },
   makeActive: (el) => { if (setPet(ensureGame(state), el.dataset.id)) { save(state); refreshTowerUi(state); renderSheet(); toast(`${petName(el.dataset.id)} is now your active pet.`); } },
   growYes: () => commit(acceptGrowth(state)),
@@ -826,22 +1061,56 @@ const act = {
   gotBar: () => commit(setPullupBar(state, true)),
   export: () => doExport(),
   import: () => $('#importFile').click(),
+  loadDemo: async () => {
+    const hasData = (state.sessions || []).length > 0 || (state.fasts || []).length > 0;
+    if (hasData && !(await ask({ title: 'Load 28-day demo data?', message: 'Your current data will be saved to a snapshot first, then replaced with sample streaks, an active fast, and Tower Floor 34.', confirmLabel: 'Load demo', destructive: true }))) return;
+    if (hasData) await snapshot(bak, state, new Date(), { label: 'before demo', force: true });
+    sheet = null; commit(buildDemoState(new Date())); toast('28-day demo loaded.');
+  },
   reset: async () => {
     if (!(await ask({ title: 'Reset all data?', message: 'This deletes all sessions, fasts and progress.', confirmLabel: 'Continue', destructive: true }))) return;
-    if (await ask({ title: 'Really reset everything?', message: 'This cannot be undone.', confirmLabel: 'Reset everything', destructive: true })) { sheet = null; commit(defaultState(new Date())); toast('All data reset.'); }
+    if (await ask({ title: 'Really reset everything?', message: 'A safety snapshot will be saved first.', confirmLabel: 'Reset everything', destructive: true })) {
+      await snapshot(bak, state, new Date(), { label: 'before reset', force: true });
+      sheet = null; commit(defaultState(new Date())); toast('All data reset.');
+    }
   },
   restDay: (el) => { const d = Number(el.dataset.d), cur = state.settings.restDays || []; commit(setRestDays(state, cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d], todayStr())); },
   claimBounty: () => {
     const r = claimBounty(state, todayStr()); if (!r) return;
     try { save(state); } catch (e) { toast('Could not save.'); }
-    refreshTowerUi(state); window.scrollTo(0, 0); showChest(ensureGame(state), r.item, r.keys);
+    refreshTowerUi(state); renderChrome(); window.scrollTo(0, 0); showChest(ensureGame(state), r.item, r.keys);
   },
   toggleSound: () => { commit(withSettings(state, { soundOn: !state.settings.soundOn })); },
   toggleBar: () => { commit(setPullupBar(state, !state.settings.pullupBar)); },
-  startFast: () => { sheet = null; commit(startFast(state, new Date(), state.settings.fastGoalHours)); },
-  endFast: async () => {
+  fastBackdate: (el) => { fastBackdate = el.dataset.bd || 'now'; render(); },
+  fastWater: (el) => {
+    const d = Number(el.dataset.d) || 1; haptic(8);
+    state = addFastWater(state, d);
+    try { save(state); } catch (e) { /* ignore */ }
+    const run = runningFast(state), w = run && Number.isFinite(run.water) ? run.water : 0;
+    const cnt = $('[data-water-count]'); if (cnt) cnt.textContent = String(w);
+    const minus = $('.water-pill [data-d="-1"]'); if (minus) minus.disabled = w <= 0;
+  },
+  startFast: () => { const at = fastStartDate(fastBackdate, new Date()); fastBackdate = 'now'; sheet = null; haptic(12); commit(startFast(state, at, state.settings.fastGoalHours)); },
+  startFastNow: () => { fastBackdate = 'now'; sheet = null; haptic(12); commit(startFast(state, new Date(), state.settings.fastGoalHours)); },
+  endFast: () => {
     const run = runningFast(state); if (!run) return;
-    if (await ask({ title: 'End this fast?', message: `You have fasted for ${fmtH((Date.now() - new Date(run.start)) / 3.6e6)}.`, confirmLabel: 'End fast' })) { sheet = null; commit(endFast(state, new Date())); }
+    sheet = { type: 'endFast', mood: run.mood ?? null }; renderSheet();
+  },
+  saveEndFast: () => {
+    const run = runningFast(state); if (!run) return;
+    const endVal = $('#endfe') && $('#endfe').value ? fromLocalInput($('#endfe').value) : new Date().toISOString();
+    const note = $('#endfn') ? $('#endfn').value : '';
+    try {
+      const next = editFast(state, run.id, { end: endVal, note, mood: sheet && sheet.mood != null ? sheet.mood : null });
+      sheet = null; commit(next); toast('Fast saved.');
+    } catch (err) { toast('End must be after start.'); }
+  },
+  discardFast: async () => {
+    const run = runningFast(state); if (!run) return;
+    if (await ask({ title: 'Discard this fast?', message: 'It will not be saved to your history.', confirmLabel: 'Discard fast', destructive: true })) {
+      sheet = null; commit(deleteFast(state, run.id)); toast('Fast discarded.');
+    }
   },
   goalSheet: () => { sheet = { type: 'goal' }; renderSheet(); },
   saveGoal: () => {
@@ -876,7 +1145,15 @@ const act = {
       fillLog(i); s.logs[i] = Math.max(0, s.logs[i] + d * u); $('#out-' + w).value = s.logs[i]; markTouched(i);
     }
   },
-  same: (el) => { const s = sess; if (!s) return; const i = slotOf(el.dataset.w); fillLog(i); markTouched(i); },
+  same: (el) => { const s = sess; if (!s) return; const i = slotOf(el.dataset.w); fillLog(i); markTouched(i); haptic(10); },
+  qrep: (el) => {
+    const s = sess; if (!s || s.phase !== 'run') return;
+    const i = s.idx; fillLog(i);
+    if (el.dataset.target) s.logs[i] = Number(el.dataset.target);
+    else s.logs[i] = Math.max(0, s.logs[i] + Number(el.dataset.d));
+    const inp = $('#out-log'); if (inp) inp.value = s.logs[i];
+    markTouched(i); haptic(8);
+  },
   calibGo: () => { const c = sess.calib; c.result = placeFromCalibration(state, c.id, c.level, c.max); renderSession(); },
   calibNext: () => { initCalib(sess.calib.level + 1); renderSession(); },
   calibPrev: () => { initCalib(sess.calib.level - 1); renderSession(); },
@@ -887,9 +1164,10 @@ const act = {
   endEarly: () => endEarly(),
   repRange: (el) => { repRange = el.dataset.range; render(); },
   repRow: (el) => { const id = el.dataset.move; if (repOpen.has(id)) repOpen.delete(id); else repOpen.add(id); render(); },
-  buyStat: (el) => { if (buyStat(ensureGame(state), el.dataset.stat)) { save(state); refreshTowerUi(state); } },
-  buyFocus: (el) => { if (buyFocus(ensureGame(state), el.dataset.up)) { save(state); refreshTowerUi(state); } },
-  buyTalent: (el) => { if (buyTalent(ensureGame(state), el.dataset.talent)) { save(state); refreshTowerUi(state); } },
+  buyMode: (el) => { setBuyMode(el.dataset.mode); refreshTowerUi(state); },
+  buyStat: (el) => { if (buyStatBulk(ensureGame(state), el.dataset.stat, getBuyMode()) > 0) { sfx('buy'); save(state); refreshTowerUi(state); } },
+  buyFocus: (el) => { if (buyFocusBulk(ensureGame(state), el.dataset.up, getBuyMode()) > 0) { sfx('buy'); save(state); refreshTowerUi(state); } },
+  buyTalent: (el) => { if (buyTalent(ensureGame(state), el.dataset.talent)) { sfx('buy'); save(state); refreshTowerUi(state); } },
   respec: () => { if (respec(ensureGame(state))) { save(state); refreshTowerUi(state); toast('Talents refunded.'); } },
   gearSheet: (el) => { unmountTower(); sheet = { type: 'gear', slot: el.dataset.slot, msg: '' }; renderSheet(); },
   // forge, lock and equip only re-render the sheet and patch the tab behind it, never the canvas
@@ -900,7 +1178,7 @@ const act = {
       const n = it, msg = a === 'reroll' ? `Rerolled ${AFF_NAME[was]} into ${AFF_NAME[n.aff[i].id]}.` : a === 'add' ? `Added ${AFF_NAME[n.aff[n.aff.length - 1].id]}.` : a === 'upgrade' ? `Upgraded to ${n.rarity}, added ${AFF_NAME[n.aff[n.aff.length - 1].id]}.` : `Tempered to level ${n.lvl}.`;
       const v1 = v0 ? statVal(g, SN[0], g.stats[SN[0]]) : ''; sheet.msg = `${msg}${v0 && v1 !== v0 ? ` ${SN[1]} ${v0} → ${v1}.` : ''} Spent ${c} Focus.`; sheet.hl = a === 'reroll' ? `aff${i}` : a;
       if (sheet.back) sheet.back.msg = sheet.msg;   // the inventory shows it too on the way back
-      save(state); refreshTowerUi(state); renderSheet(); toast(msg);
+      save(state); refreshTowerUi(state); renderSheet(); sfx('forge'); toast(msg);
     }
   },
   // inventory: taps patch the open sheet in place (invPatch), so the preview, the battle canvas and the stats behind it are never rebuilt
@@ -943,7 +1221,9 @@ const changes = {
   workSec: (el) => commit(withSettings(state, { workSec: Number(el.value) })),
   fastStart: (el) => {
     const run = runningFast(state); if (!run || !el.value) return;
-    try { commit(editFast(state, run.id, { start: fromLocalInput(el.value) })); } catch (e) { toast('Start must be before now.'); render(); }
+    const iso = fromLocalInput(el.value);
+    if (new Date(iso).getTime() > Date.now() + 60000) { toast('Start must be before now.'); render(); return; }
+    try { commit(editFast(state, run.id, { start: iso })); } catch (e) { toast('Start must be before now.'); render(); }
   }
 };
 document.addEventListener('click', (e) => {
@@ -951,7 +1231,20 @@ document.addEventListener('click', (e) => {
   act[el.dataset.act](el, e);
 });
 document.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
+  if (e.key === 'Escape' && sheet && !askOpen) { e.preventDefault(); act.closeSheet(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); return; }
+  if (sess && sess.phase === 'run' && !askOpen && !(e.target && e.target.matches && e.target.matches('input,textarea,select'))) {
+    if (e.key === ' ') { e.preventDefault(); act.pause(); }
+    else if (e.key === 'Enter' && sess.ph === 'rest') { e.preventDefault(); fillLog(sess.idx); markTouched(sess.idx); haptic(10); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && sess.ph === 'rest') {
+      e.preventDefault();
+      const d = e.key === 'ArrowUp' ? 1 : -1;
+      const pm = sess.plan.moves.find((m) => m.moveId === sess.plan.slots[sess.idx].moveId), u = pm.unit === 'sec' ? 5 : 1;
+      fillLog(sess.idx); sess.logs[sess.idx] = Math.max(0, sess.logs[sess.idx] + d * u);
+      const inp = $('#out-log'); if (inp) inp.value = sess.logs[sess.idx];
+      markTouched(sess.idx);
+    }
+  }
 });
 document.addEventListener('change', (e) => {
   const el = e.target;

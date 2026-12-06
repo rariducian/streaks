@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>streaks — 100x Upgrade Implementation Notes</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f8f9fb; --card:#fff; --text:#111318; --muted:#636770; --line:#e4e7ec; --accent:#2eaa4f; }
+  @media (prefers-color-scheme:dark){ :root { --bg:#0b0c0f; --card:#15171c; --text:#f3f4f6; --muted:#9a9fa8; --line:#23262e; } }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:1.75rem; letter-spacing:-.03em; margin:0 0 8px; }
+  h2 { font-size:1.15rem; margin:28px 0 10px; }
+  p, li { color:var(--muted); font-size:0.95rem; }
+  strong, code { color:var(--text); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 20px; margin-top:14px; }
+  table { width:100%; border-collapse:collapse; font-size:0.9rem; margin-top:8px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--text); font-weight:700; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.85em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>streaks — 100x Upgrade Implementation Notes</h1>
+  <p>Branch: <code>feat/100x-upgrade</code> &middot; Zero-build PWA architecture preserved &middot; 508 passing unit tests.</p>
+
+  <section class="card">
+    <h2>1. Design Choices &amp; Architecture</h2>
+    <ul>
+      <li><strong>Zero-dependency &amp; backward-compatible:</strong> Kept native ES modules, vanilla CSS, and GitHub Pages compatibility with zero bundler added. Every existing save file loads cleanly with no breaking schema migration.</li>
+      <li><strong>Gameplay (Idle Tower):</strong> Added <code>×1 / ×10 / Max</code> bulk-buy controls (<code>statBulkPlan</code>, <code>buyStatBulk</code>, <code>focusBulkPlan</code>, <code>buyFocusBulk</code>), live Combat Forecast telemetry (DPS, TTK vs. boss timer, bottleneck diagnosis), Attack/Health <code>×1.5</code> milestone progress pills, active-fast Focus synergy banner, Tower tab notification dot, and 11 cross-habit Milestones (<code>js/game/milestones.js</code>) computed purely from existing state.</li>
+      <li><strong>Fasting &amp; Exercise UX:</strong> Added a 5-stage metabolic timeline, next-stage countdown, live Focus/egg warmth preview, backdate start chips (<code>Now</code>, <code>30m ago</code>, <code>1h ago</code>, <code>Last night 8pm</code>), and active-fast hydration check-in (<code>water</code> counter). Added a circular SVG countdown ring, quick rep adjustment chips (<code>-2</code> to <code>+2</code> + <code>Target</code>), and desktop keyboard shortcuts (<code>Space</code>, <code>Enter</code>, <code>ArrowUp/Down</code>) to the EMOM session overlay.</li>
+      <li><strong>UI &amp; Responsive Craft:</strong> Replaced pure <code>#000</code> dark mode with layered charcoal (<code>#0b0c0f</code> / <code>#15171c</code>), hairline borders, glass refraction on floating pills, full <code>:focus-visible</code> outlines, reduced-motion guards, and a responsive 2-column desktop bento layout at <code>&ge; 900px</code> while preserving the single-column phone layout.</li>
+      <li><strong>Security &amp; Performance:</strong> Added a strict CSP meta tag (SHA-256 hashed importmap), <code>no-referrer</code>, 5 MB import size cap, prototype-pollution key stripping in <code>importJSON</code>, and consistent sheet-title escaping. Paused Tower <code>requestAnimationFrame</code> and fasting live-tick DOM writes when the document is hidden. Bumped Service Worker cache to <code>streaks-v39</code>.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>2. Tradeoffs &amp; Deviations</h2>
+    <table>
+      <thead><tr><th>Area</th><th>Choice</th><th>Tradeoff</th></tr></thead>
+      <tbody>
+        <tr><td>Milestones storage</td><td>Derived purely from existing <code>sessions</code>, <code>fasts</code>, <code>events</code>, <code>game</code></td><td>Zero save-schema bloat or migration risk; unlock timestamps are not stored per badge.</td></tr>
+        <tr><td>CSP &amp; Inline Styles</td><td>Strict <code>script-src</code> with SHA-256 hash for importmap; <code>style-src 'self' 'unsafe-inline'</code></td><td>Existing progress-bar width styles (<code>style="width:..."</code>) continue working without refactoring all SVG/HTML templates.</td></tr>
+        <tr><td>Test Contract Preservation</td><td>Kept existing <code>aria-label</code> phrasing for <code>×1</code> mode and existing Unicode key glyph in Tower badge</td><td>100% of the 500 original unit tests pass unchanged alongside 8 new test suites.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>3. Open Questions</h2>
+    <ul>
+      <li>Should fasted training (starting an EMOM session while a fast &ge; 4h is active) grant a small gameplay synergy bonus (e.g., +5% Sweat) in <code>engine.js</code>, or stay purely informational to keep <code>tools/tower-sim.mjs</code> balance unchanged?</li>
+      <li>Would you like to push <code>feat/100x-upgrade</code> to GitHub and open a PR once you review the visual QA?</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

@@ -80,7 +80,23 @@ export function exportJSON(state) {
   return JSON.stringify(state, null, 2);
 }
 
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function stripUnsafeKeys(val) {
+  if (Array.isArray(val)) return val.map(stripUnsafeKeys);
+  if (!val || typeof val !== 'object') return val;
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (UNSAFE_KEYS.has(k)) continue;
+    out[k] = stripUnsafeKeys(v);
+  }
+  return out;
+}
+
 export function importJSON(text) {
+  if (typeof text !== 'string' || text.length > MAX_IMPORT_BYTES) {
+    throw new Error('That backup file is too large or unreadable.');
+  }
   let data;
   try {
     data = JSON.parse(text);
@@ -88,6 +104,7 @@ export function importJSON(text) {
     throw new Error('That file is not valid JSON.');
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('That file is not a streaks backup.');
+  data = stripUnsafeKeys(data);
   if (data.version !== 1 && data.version !== 2) throw new Error(`Unsupported backup version: ${data.version ?? 'missing'}.`);
   for (const k of ['sessions', 'fasts', 'events']) {
     if (k in data && !Array.isArray(data[k])) throw new Error(`Backup is damaged: "${k}" should be a list.`);

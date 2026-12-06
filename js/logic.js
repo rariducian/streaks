@@ -400,6 +400,12 @@ export function deleteFast(state, id) {
   return s;
 }
 
+export function deleteSession(state, id) {
+  const s = clone(state);
+  s.sessions = (s.sessions || []).filter((x) => x.id !== id);
+  return s;
+}
+
 export function fastStage(hours) {
   let st = FAST_STAGES[0], i = 0;
   FAST_STAGES.forEach((x, k) => { if (hours >= x.fromH) { st = x; i = k; } });
@@ -724,4 +730,27 @@ export function migrate(state) {
     if (isObj(e)) remapRecord(e, e.moveId, e.type === 'levelUp' || e.type === 'levelDown');
   }
   return s;
+}
+
+// Adjust water/electrolyte check-in count on the currently running fast. Pure.
+export function addFastWater(state, delta = 1) {
+  const s = clone(state);
+  const run = (s.fasts || []).find((f) => !f.end);
+  if (!run) return s;
+  const cur = Number.isFinite(run.water) ? run.water : 0;
+  run.water = Math.max(0, Math.min(30, cur + delta));
+  return s;
+}
+
+// Next fasting stage after `hours` (null once at the final stage).
+export function nextFastStage(hours) {
+  const h = Math.max(0, hours || 0);
+  for (let i = 0; i < FAST_STAGES.length; i++) {
+    if (FAST_STAGES[i].fromH > h) {
+      const prev = FAST_STAGES[Math.max(0, i - 1)];
+      const span = Math.max(1e-6, FAST_STAGES[i].fromH - prev.fromH);
+      return { stage: FAST_STAGES[i], remainH: FAST_STAGES[i].fromH - h, pct: clamp((h - prev.fromH) / span, 0, 1) };
+    }
+  }
+  return null;
 }
