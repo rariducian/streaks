@@ -45,6 +45,7 @@ export function closeForm(token) {
   if (!S || S.closed) return;
   if (token !== undefined && token !== S.token) return;   // a close that belongs to an older session must not close a newer one
   const s = S; s.closed = true;
+  if (s.checker) { s.checker.destroy(); s.checker = null; }
   cancelAnimationFrame(s.raf);
   s.cleanups.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
   disposeScene(s);
@@ -61,11 +62,11 @@ function buildShell() {
   <div class="fv-sheet" role="dialog" aria-modal="true" aria-labelledby="fv-title" tabindex="-1">
     <div class="fv-top"><div class="fv-grab" aria-hidden="true"></div>
       <div class="fv-head"><div class="fv-kicker" id="fv-kicker"></div><button class="fv-x" data-fv="close" aria-label="Close form guide">${ICON_X}</button></div></div>
-    <div class="fv-stage"><canvas class="fv-canvas" role="img" aria-label=""></canvas><div class="fv-media" id="fv-media" hidden></div><div class="fv-msg" id="fv-msg">Loading 3D view...</div>
+    <div class="fv-stage"><canvas class="fv-canvas" role="img" aria-label=""></canvas><div class="fv-media" id="fv-media" hidden></div><div class="fv-check" id="fv-check" hidden></div><div class="fv-msg" id="fv-msg">Loading 3D view...</div>
       <div class="fv-frame" aria-hidden="true"></div>
       <div class="fv-labels" id="fv-labels" aria-hidden="true" hidden></div>
       <div class="fv-mode" id="fv-mode" role="group" aria-label="View mode" hidden><button class="fv-tg" data-fv="mode" data-mode="media" aria-pressed="true">studio</button><button class="fv-tg" data-fv="mode" data-mode="3d" aria-pressed="false">3d</button></div>
-      <div class="fv-ov fv-tools" role="group" aria-label="Camera and display options">${['front', 'side', 'back', 'top'].map((v) => `<button class="fv-tg" data-fv="view" data-view="${v}" aria-pressed="false">${v}</button>`).join('')}<button class="fv-tg" data-fv="focus" aria-pressed="true">muscles</button><button class="fv-tg" data-fv="wire" aria-pressed="false">wire</button><button class="fv-tg" data-fv="names" aria-pressed="false">names</button><button class="fv-tg" data-fv="path" aria-pressed="false">path</button></div>
+      <div class="fv-ov fv-tools" role="group" aria-label="Camera and display options">${['front', 'side', 'back', 'top'].map((v) => `<button class="fv-tg" data-fv="view" data-view="${v}" aria-pressed="false">${v}</button>`).join('')}<button class="fv-tg" data-fv="focus" aria-pressed="true">muscles</button><button class="fv-tg" data-fv="wire" aria-pressed="false">wire</button><button class="fv-tg" data-fv="names" aria-pressed="false">names</button><button class="fv-tg" data-fv="path" aria-pressed="false">path</button><button class="fv-tg fv-chk-btn" data-fv="check" aria-pressed="false">check me</button></div>
       <div class="fv-ov fv-ttl" aria-hidden="true"><div class="fv-ttl-h" id="fv-ttl-h"></div><div class="fv-ttl-c" id="fv-ttl-c"></div></div>
       <div class="fv-ov fv-ro" id="fv-ro" aria-hidden="true"></div>
       <div class="fv-ov fv-br"><div class="fv-dh" aria-hidden="true">DRAG MODEL OR DIAL TO ORBIT</div><div class="fv-brr"><div class="fv-dial" role="slider" tabindex="0" aria-label="Turn the model" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"><svg aria-hidden="true" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28"/><path class="tk" d="M30 2v5M58 30h-5M30 58v-5M2 30h5"/><g class="kn"><path d="M30 5l4 9h-8z"/></g></svg><span class="dg" aria-hidden="true">0&deg;</span></div><button class="fv-reset" data-fv="reset">Reset</button></div></div>
@@ -88,6 +89,7 @@ function buildShell() {
     else if (a === 'speed') setSpeed(Number(b.dataset.speed));
     else if (a === 'jump') jumpCheckpoint(b.dataset.jump);
     else if (a === 'mode') setMode(b.dataset.mode);
+    else if (a === 'check') openChecker();
     else if (a === 'view') goView(b.dataset.view);
     else if (a === 'reset') goView('default');
     else if (a === 'wire' || a === 'names' || a === 'path' || a === 'focus') setToggle(a, !S[a]);
@@ -156,7 +158,30 @@ function setMode(mode) {
   if (mode === '3d' && S.ready) { rebuildLevelScene(); drawFrame(); }
 }
 
+function closeChecker() {
+  if (!S) return;
+  if (S.checker) { S.checker.destroy(); S.checker = null; }
+  const box = S.root.querySelector('#fv-check'), stage = S.root.querySelector('.fv-stage');
+  if (box) box.hidden = true;
+  if (stage) stage.classList.remove('is-check');
+  syncMediaStage();
+  if (!S.reduced) setPlaying(true);
+}
+async function openChecker() {
+  if (!S || S.checker) return;
+  const mine = S, box = S.root.querySelector('#fv-check'), stage = S.root.querySelector('.fv-stage');
+  if (!box || !stage) return;
+  setPlaying(false);
+  box.hidden = false;
+  stage.classList.add('is-check');
+  S.root.querySelector('#fv-ctrl').hidden = true;
+  const { mountChecker } = await import('./checker-ui.js');
+  if (S !== mine || mine.closed) return;
+  S.checker = mountChecker(box, { moveId: S.moveId, moveName: curMeta().name, onClose: closeChecker });
+}
+
 function selectLevel(i, first) {
+  if (S.checker) closeChecker();
   S.level = i; S.t = 0; S.wrongIdx = null; clearWrong();
   S.mode = curMedia() ? 'media' : '3d';
   const meta = curMeta(), lv = curLevel(), move = MOVES[S.moveId];
