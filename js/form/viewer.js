@@ -29,7 +29,7 @@ export async function openForm({ moveId, level = 0, opener = null }) {
   const root = document.getElementById('form-root');
   if (!root || !MOVES[moveId]) return;
   const token = ++SESSION;
-  S = { token, root, moveId, level, opener, playing: true, speed: 1, t: 0, raf: 0, ready: false, closed: false, three: null, hl: null, wrongTimer: 0, wire: false, names: false, path: false, cleanups: [], reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  S = { token, root, moveId, level, opener, playing: true, speed: 1, t: 0, raf: 0, ready: false, closed: false, three: null, hl: null, wrongIdx: null, wire: false, names: false, path: false, focus: true, cleanups: [], reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
   if (S.reduced) S.playing = false;
   document.body.classList.add('fv-lock');
   const mine = S;
@@ -44,7 +44,7 @@ export function closeForm(token) {
   if (!S || S.closed) return;
   if (token !== undefined && token !== S.token) return;   // a close that belongs to an older session must not close a newer one
   const s = S; s.closed = true;
-  cancelAnimationFrame(s.raf); clearTimeout(s.wrongTimer);
+  cancelAnimationFrame(s.raf);
   s.cleanups.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
   disposeScene(s);
   s.root.innerHTML = '';
@@ -63,15 +63,16 @@ function buildShell() {
     <div class="fv-stage"><canvas class="fv-canvas" role="img" aria-label=""></canvas><div class="fv-msg" id="fv-msg">Loading 3D view...</div>
       <div class="fv-frame" aria-hidden="true"></div>
       <div class="fv-labels" id="fv-labels" aria-hidden="true" hidden></div>
-      <div class="fv-ov fv-tools" role="group" aria-label="Camera and display options">${['front', 'side', 'back', 'top'].map((v) => `<button class="fv-tg" data-fv="view" data-view="${v}" aria-pressed="false">${v}</button>`).join('')}<button class="fv-tg" data-fv="wire" aria-pressed="false">wireframe</button><button class="fv-tg" data-fv="names" aria-pressed="false">names</button><button class="fv-tg" data-fv="path" aria-pressed="false">path</button></div>
+      <div class="fv-ov fv-tools" role="group" aria-label="Camera and display options">${['front', 'side', 'back', 'top'].map((v) => `<button class="fv-tg" data-fv="view" data-view="${v}" aria-pressed="false">${v}</button>`).join('')}<button class="fv-tg" data-fv="focus" aria-pressed="true">muscles</button><button class="fv-tg" data-fv="wire" aria-pressed="false">wire</button><button class="fv-tg" data-fv="names" aria-pressed="false">names</button><button class="fv-tg" data-fv="path" aria-pressed="false">path</button></div>
       <div class="fv-ov fv-ttl" aria-hidden="true"><div class="fv-ttl-h" id="fv-ttl-h"></div><div class="fv-ttl-c" id="fv-ttl-c"></div></div>
       <div class="fv-ov fv-ro" id="fv-ro" aria-hidden="true"></div>
-      <div class="fv-ov fv-br"><div class="fv-dh" aria-hidden="true">DRAG THE DIAL TO TURN THE MODEL</div><div class="fv-brr"><div class="fv-dial" role="slider" tabindex="0" aria-label="Turn the model" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"><svg aria-hidden="true" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28"/><path class="tk" d="M30 2v5M58 30h-5M30 58v-5M2 30h5"/><g class="kn"><path d="M30 5l4 9h-8z"/></g></svg><span class="dg" aria-hidden="true">0&deg;</span></div><button class="fv-reset" data-fv="reset">Reset view</button></div></div>
-      <div class="fv-live" id="fv-live" role="status" aria-live="polite"></div></div>
+      <div class="fv-ov fv-br"><div class="fv-dh" aria-hidden="true">DRAG MODEL OR DIAL TO ORBIT</div><div class="fv-brr"><div class="fv-dial" role="slider" tabindex="0" aria-label="Turn the model" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"><svg aria-hidden="true" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28"/><path class="tk" d="M30 2v5M58 30h-5M30 58v-5M2 30h5"/><g class="kn"><path d="M30 5l4 9h-8z"/></g></svg><span class="dg" aria-hidden="true">0&deg;</span></div><button class="fv-reset" data-fv="reset">Reset</button></div></div>
+      <div class="fv-live" id="fv-live" role="status" aria-live="polite"><span class="fv-live-txt"></span><button class="fv-live-x" data-fv="clear-mistake" hidden>Done</button></div></div>
     <div class="fv-ctrl" id="fv-ctrl">
       <button class="fv-round" data-fv="play" aria-label="Pause">${ICON_PAUSE}</button>
       <input class="fv-scrub" id="fv-scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the movement">
-      <div class="fv-speed" role="group" aria-label="Speed"><button class="fv-cap sm" data-fv="speed" data-speed="0.5" aria-pressed="false">0.5&times;</button><button class="fv-cap sm" data-fv="speed" data-speed="1" aria-pressed="true">1&times;</button></div>
+      <div class="fv-jump" role="group" aria-label="Checkpoints"><button class="fv-cap sm" data-fv="jump" data-jump="bot" title="Jump to bottom position">Bot</button><button class="fv-cap sm" data-fv="jump" data-jump="top" title="Jump to top position">Top</button></div>
+      <div class="fv-speed" role="group" aria-label="Speed"><button class="fv-cap sm" data-fv="speed" data-speed="0.25" aria-pressed="false">0.25&times;</button><button class="fv-cap sm" data-fv="speed" data-speed="0.5" aria-pressed="false">0.5&times;</button><button class="fv-cap sm" data-fv="speed" data-speed="1" aria-pressed="true">1&times;</button></div>
     </div>
     <div class="fv-body" id="fv-body"></div>
   </div>`;
@@ -83,10 +84,12 @@ function buildShell() {
     if (a === 'close') closeForm(tok);
     else if (a === 'play') setPlaying(!S.playing);
     else if (a === 'speed') setSpeed(Number(b.dataset.speed));
+    else if (a === 'jump') jumpCheckpoint(b.dataset.jump);
     else if (a === 'view') goView(b.dataset.view);
     else if (a === 'reset') goView('default');
-    else if (a === 'wire' || a === 'names' || a === 'path') setToggle(a, !S[a]);
+    else if (a === 'wire' || a === 'names' || a === 'path' || a === 'focus') setToggle(a, !S[a]);
     else if (a === 'mistake') showMistake(Number(b.dataset.i));
+    else if (a === 'clear-mistake') clearWrong();
     else if (a === 'level') selectLevel(Number(b.dataset.level));
   });
   const scrub = root.querySelector('#fv-scrub'); let was = false;
@@ -134,7 +137,7 @@ function renderBody() {
   if (lv) {
     const c = lv.cues;
     h += `<section><h3>Setup</h3>${list(c.setup)}</section><section><h3>Movement</h3>${list(c.movement)}</section>
-    <section><h3>Common mistakes</h3><p class="fv-hint">Tap a mistake to see it on the figure.</p>${c.mistakes.map((m, i) => `<button class="fv-mistake" data-fv="mistake" data-i="${i}"><span class="mk">${esc(m.mistake)}</span><span class="fx">Fix: ${esc(m.fix)}</span></button>`).join('')}</section>
+    <section><h3>Common mistakes</h3><p class="fv-hint">Tap a mistake to overlay it in red on the figure. Drag to orbit; tap again to clear.</p>${c.mistakes.map((m, i) => `<button class="fv-mistake" data-fv="mistake" data-i="${i}" aria-pressed="false"><span class="mk">${esc(m.mistake)}</span><span class="fx">Fix: ${esc(m.fix)}</span></button>`).join('')}</section>
     <section><h3>Stop if</h3><p>${esc(c.stopIf.sign)}</p><p class="fv-drop">Drop to: ${esc(c.stopIf.easier)}</p></section>`;
   } else {
     h += `<section><p class="fv-soft">The 3D guide and full form notes for this level are coming soon.</p></section>`;
@@ -154,26 +157,42 @@ function syncControls() {
 }
 function setPlaying(v) { S.playing = v; syncControls(); }
 function setSpeed(v) { S.speed = v; syncControls(); }
-function live(msg) { const el = S.root.querySelector('#fv-live'); if (el) { el.textContent = msg || ''; el.classList.toggle('on', !!msg); } }
+function jumpCheckpoint(which) {
+  const lv = curLevel(); if (!lv) return;
+  setPlaying(false);
+  S.t = which === 'bot' ? (S.tBot ?? lv.keyT ?? 0) : (S.tTop ?? 0);
+  const sc = S.root.querySelector('#fv-scrub');
+  if (sc) sc.value = Math.round((S.t / lv.duration) * 1000);
+  drawFrame();
+}
+function live(msg, canClear) {
+  const el = S.root.querySelector('#fv-live'); if (!el) return;
+  const txt = el.querySelector('.fv-live-txt'), btn = el.querySelector('.fv-live-x');
+  if (txt) txt.textContent = msg || ''; else el.textContent = msg || '';
+  if (btn) btn.hidden = !canClear;
+  el.classList.toggle('on', !!msg);
+}
 
-/* ---------- mistakes: ghosted wrong pose for 1.5 s ---------- */
+/* ---------- mistakes: sticky ghosted comparison (orbit & scrub freely) ---------- */
 function clearWrong() {
   if (!S) return;
-  clearTimeout(S.wrongTimer); S.wrongPose = null; S.hlJoints = null;
+  S.wrongIdx = null; S.wrongPose = null; S.hlJoints = null;
   if (S.three) { S.three.ghost.group.visible = false; S.three.hl.group.visible = false; }
   S.wrongF = null;
-  S.root.querySelectorAll('.fv-mistake.on').forEach((b) => b.classList.remove('on'));
-  live('');
+  S.root.querySelectorAll('.fv-mistake.on').forEach((b) => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+  live('', false);
 }
 function showMistake(i) {
   const lv = curLevel(); if (!lv || lv.textOnly) return;
+  if (S.wrongIdx === i) { clearWrong(); return; }
   const m = lv.cues.mistakes[i]; if (!m) return;
   clearWrong();
-  S.root.querySelector(`.fv-mistake[data-i="${i}"]`).classList.add('on');
+  S.wrongIdx = i;
+  const btn = S.root.querySelector(`.fv-mistake[data-i="${i}"]`);
+  if (btn) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
   S.wrongPose = m.wrongPose || null; S.hlJoints = m.highlight || null;
   S.wrongF = S.wrongPose ? fkFull({ root: S.wrongPose.root, joints: S.wrongPose.joints }) : null;
-  live(`Wrong form shown in red: ${m.mistake}`);
-  { const own = S; S.wrongTimer = setTimeout(() => { if (S === own && !own.closed) clearWrong(); }, 1500); }
+  live(`Mistake (red) vs. Good: ${m.mistake}`, true);
 }
 
 /* ---------- 3D scene ---------- */
@@ -229,10 +248,10 @@ function floorTex(THREE, T, W, D, fx, fz) { // planks run along x; rubber mat si
       }
     }
     const mw = Math.min(vw - 40, (fx + 0.2) * 213.33), mh = Math.min(vd - 40, (fz + 0.2) * 213.33), mx = (vw - mw) / 2, my = (vd - mh) / 2;
-    ctx.save(); ctx.shadowColor = 'rgba(30,20,10,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = '#42528a'; ctx.fillRect(mx, my, mw, mh); ctx.restore();
-    ctx.fillStyle = '#42528a'; ctx.fillRect(mx, my, mw, mh);
-    for (let i = 0; i < 1400; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.08)'; ctx.fillRect(mx + r() * mw, my + r() * mh, 1.5, 1.5); }
-    ctx.strokeStyle = 'rgba(190,205,255,.55)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeRect(mx + 8, my + 8, mw - 16, mh - 16); ctx.setLineDash([]);
+    ctx.save(); ctx.shadowColor = 'rgba(20,20,19,.28)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = '#262624'; ctx.fillRect(mx, my, mw, mh); ctx.restore();
+    ctx.fillStyle = '#262624'; ctx.fillRect(mx, my, mw, mh);
+    for (let i = 0; i < 1400; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.09)'; ctx.fillRect(mx + r() * mw, my + r() * mh, 1.5, 1.5); }
+    ctx.strokeStyle = 'rgba(242,242,238,.45)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeRect(mx + 8, my + 8, mw - 16, mh - 16); ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, vw - 3, vd - 3);   // edge highlight
   });
 }
@@ -313,18 +332,36 @@ function makeManGeoms(THREE) {
   return { bones: BONES.map(([a, b, r0, r1]) => lathe(vlen(vsub(rest[a], rest[b])), r0, r1)), ball, egg, foot, toe };
 }
 
+const MUSCLE_PARTS = {
+  hpush: new Set(['chest', 'arms']),
+  vpush: new Set(['arms', 'chest']),
+  squat: new Set(['thighs', 'hips']),
+  hinge: new Set(['hips', 'thighs']),
+  hamcurl: new Set(['thighs', 'hips']),
+  calf: new Set(['shanks']),
+  row: new Set(['chest', 'arms']),
+  core: new Set(['core', 'hips']),
+};
+function bonePart(a) {
+  if (/^(shoulder|elbow)/.test(a)) return 'arms';
+  if (/^hip/.test(a)) return 'thighs';
+  if (/^knee/.test(a)) return 'shanks';
+  return 'other';
+}
+function ellPart(j) { return j === 'chest' ? 'chest' : j === 'spine' ? 'core' : j === 'root' ? 'hips' : 'other'; }
+
 function buildMannequin(THREE, G, wood, joint, shadows) {
   const group = new THREE.Group(); group.position.y = FIG_LIFT;
-  const parts = [];
-  const add = (mesh, upd) => { mesh.castShadow = shadows; group.add(mesh); parts.push(upd); };
+  const parts = [], tagged = [];
+  const add = (mesh, upd, tag) => { mesh.castShadow = shadows; group.add(mesh); parts.push(upd); if (tag) tagged.push({ mesh, tag }); };
   const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
   BONES.forEach(([a, b], i) => {
     const m = new THREE.Mesh(G.bones[i], wood);
-    add(m, (F) => { const pa = F.pos[a], pb = F.pos[b]; d.set(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]); d.normalize(); m.position.set((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2); m.quaternion.setFromUnitVectors(up, d); });
+    add(m, (F) => { const pa = F.pos[a], pb = F.pos[b]; d.set(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]); d.normalize(); m.position.set((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2); m.quaternion.setFromUnitVectors(up, d); }, bonePart(a));
   });
   for (const [j, r] of BALLS) { const m = new THREE.Mesh(G.ball, joint); m.scale.setScalar(r); add(m, (F) => m.position.set(...F.pos[j])); }
-  const ell = (geo, mat, j, off, rad) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...rad); add(m, (F) => { const o = qrot(F.quat[j], off), p = F.pos[j]; m.position.set(p[0] + o[0], p[1] + o[1], p[2] + o[2]); m.quaternion.set(...F.quat[j]); }); };
-  for (const [j, off, rad] of ELLIPSOIDS) ell(G.ball, wood, j, off, rad);
+  const ell = (geo, mat, j, off, rad, tag) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...rad); add(m, (F) => { const o = qrot(F.quat[j], off), p = F.pos[j]; m.position.set(p[0] + o[0], p[1] + o[1], p[2] + o[2]); m.quaternion.set(...F.quat[j]); }, tag); };
+  for (const [j, off, rad] of ELLIPSOIDS) ell(G.ball, wood, j, off, rad, ellPart(j));
   ell(G.egg, wood, HEAD[0], HEAD[1], HEAD[2]);
   for (const s of ['L', 'R']) {
     ell(G.ball, wood, `wrist_${s}`, [0, -0.035, 0], [0.03, 0.047, 0.026]);   // mitten hand, from wrist toward the palm point
@@ -332,7 +369,7 @@ function buildMannequin(THREE, G, wood, joint, shadows) {
     add(f, (F) => { f.position.set(...F.pos[`ankle_${s}`]); f.quaternion.set(...F.quat[`ankle_${s}`]); });
     add(t, (F) => { t.position.set(...F.pos[`toe_${s}`]); t.quaternion.set(...F.quat[`toe_${s}`]); });
   }
-  return { group, update(F) { for (const u of parts) u(F); } };
+  return { group, tagged, update(F) { for (const u of parts) u(F); } };
 }
 
 /* ---------- scene ---------- */
@@ -340,29 +377,30 @@ function initScene(s, THREE, OrbitControls) {
   const canvas = s.root.querySelector('canvas'), stage = s.root.querySelector('.fv-stage');
   const dark = matchMedia('(prefers-color-scheme: dark)').matches, phone = matchMedia('(pointer: coarse)').matches;
   const css = getComputedStyle(stage), cv = (n, d) => css.getPropertyValue(n).trim() || d;
-  const bg = new THREE.Color(cv('--fv-bg', dark ? '#0e1430' : '#e8ebf8')), ink = new THREE.Color(cv('--fv-ink', dark ? '#8fa4ff' : '#1f3fd6'));
+  const bg = new THREE.Color(cv('--fv-bg', dark ? '#181817' : '#F3F3EE')), ink = new THREE.Color(cv('--fv-ink', dark ? '#F2F2EE' : '#141413'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = dark ? 1.0 : 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = dark ? 1.0 : 1.06;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.background = bg;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
   const T = { THREE, renderer, scene, camera, ink, tex: [], mats: [], aniso: Math.min(4, renderer.capabilities.getMaxAnisotropy()) };
   const std = (o) => { const m = new THREE.MeshStandardMaterial(o); T.mats.push(m); return m; };
-  scene.add(new THREE.HemisphereLight(dark ? 0xaab6ee : 0xdfe4ff, 0xc9a77a, dark ? 1.15 : 1.35));
-  const sun = new THREE.DirectionalLight(0xfff1dc, dark ? 2.0 : 2.4); sun.position.set(-1.6, 3.2, 2.0); sun.castShadow = true;
+  scene.add(new THREE.HemisphereLight(dark ? 0xd8d5cc : 0xf8f6f0, 0xb89a72, dark ? 1.15 : 1.35));
+  const sun = new THREE.DirectionalLight(0xfff5e6, dark ? 2.0 : 2.35); sun.position.set(-1.6, 3.2, 2.0); sun.castShadow = true;
   const ms = phone ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms); sun.shadow.radius = 4; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 9 });
   scene.add(sun); scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xdfe4ff, 0.45); fill.position.set(2.2, 1.6, -1.8); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xedeae2, 0.45); fill.position.set(2.2, 1.6, -1.8); scene.add(fill);
   // plinth: one box, six material slots (+x, -x, top, bottom, +z, -z). Top face is y = 0 (the FK floor).
   const sideM = std({ map: strataTex(THREE, T), roughness: 0.92 }), topM = std({ roughness: 0.7 }), botM = std({ color: 0x3a2a1c, roughness: 1 });
   const floor = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), [sideM, sideM, topM, botM, sideM, sideM]); floor.receiveShadow = true; scene.add(floor);
   // manikin materials
   const wood = std({ map: woodTex(THREE, T, '#e2c28f', '#9a6c36', '#f6e3bd', 21), roughness: 0.62 });
+  const focusWood = std({ map: woodTex(THREE, T, '#cf7654', '#863c22', '#ebb096', 29), roughness: 0.58 });
   const joint = std({ map: woodTex(THREE, T, '#6c4630', '#2e1a0e', '#9a6c4c', 33), roughness: 0.55 });
-  const ghostMat = std({ color: 0xff3b30, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false }); ghostMat.userData.noWire = true;
-  const hlMat = std({ color: 0xff453a, transparent: true, opacity: 0.9, depthTest: false }); hlMat.userData.noWire = true;
+  const ghostMat = std({ color: 0xd93829, roughness: 0.9, transparent: true, opacity: 0.52, depthWrite: false }); ghostMat.userData.noWire = true;
+  const hlMat = std({ color: 0xd93829, transparent: true, opacity: 0.92, depthTest: false }); hlMat.userData.noWire = true;
   const G = makeManGeoms(THREE);
   const fig = buildMannequin(THREE, G, wood, joint, true); scene.add(fig.group);
   const ghost = buildMannequin(THREE, G, ghostMat, ghostMat, false); ghost.group.visible = false; scene.add(ghost.group);
@@ -379,7 +417,7 @@ function initScene(s, THREE, OrbitControls) {
   };
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.09; controls.rotateSpeed = 0.9; controls.zoomSpeed = 0.9;
-  Object.assign(T, { topM, controls, fig, ghost, hl, floor, sun, hlGeo, pm, path: null });
+  Object.assign(T, { topM, controls, fig, ghost, hl, floor, sun, hlGeo, pm, wood, focusWood, path: null });
   Object.assign(s, { three: T, propObjs: [], ready: true, tween: null });
   controls.addEventListener('start', () => { s.tween = null; s.root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
   // double tap / double click resets the view
@@ -446,7 +484,13 @@ function disposeObj(obj) {
 }
 function clearPath(T) { if (T.path) { T.scene.remove(T.path); T.path.geometry.dispose(); T.path.material.dispose(); T.path = null; } }
 
-/** wireframe toggle: every shared material becomes blue lines. Original colour and map are stashed in userData.o. */
+function applyMuscleFocus() {
+  const s = S, T = s && s.three; if (!T || !T.fig) return;
+  const active = s.focus ? MUSCLE_PARTS[s.moveId] : null;
+  for (const { mesh, tag } of T.fig.tagged) mesh.material = active && active.has(tag) ? T.focusWood : T.wood;
+}
+
+/** wireframe toggle: every shared material becomes ink lines. Original colour and map are stashed in userData.o. */
 function applyWire() {
   const s = S, T = s && s.three; if (!T) return;
   const seen = new Set();
@@ -540,6 +584,16 @@ function rebuildLevelScene() {
   T.sun.target.position.set(c[0], 0, c[2]); T.sun.position.set(c[0] - 1.6, 3.2, c[2] + 2.0);
   T.controls.target.set(c[0], c[1] * 0.9 + FIG_LIFT, c[2]);
   buildPath(s, lv);
+  // compute exact bottom / top checkpoint times along the primary motion axis
+  const pt = (lv.tempo && lv.tempo.point) || 'head_top', ax = lv.tempo && lv.tempo.axis != null ? lv.tempo.axis : 1;
+  let loV = Infinity, hiV = -Infinity, tBot = lv.keyT || 0, tTop = 0;
+  for (let i = 0; i < 48; i++) {
+    const t = (i / 48) * lv.duration, f = fk(samplePose(lv, t)), v = f[pt] ? f[pt][ax] : f.head_top[1];
+    if (v < loV) { loV = v; tBot = t; }
+    if (v > hiV) { hiV = v; tTop = t; }
+  }
+  s.tBot = tBot; s.tTop = tTop;
+  applyMuscleFocus();
   applyWire();
   frameBounds(true);
   const sc = s.root.querySelector('#fv-scrub'); if (sc) sc.value = Math.round((s.t / lv.duration) * 1000);
@@ -622,9 +676,9 @@ function stepTween(now) {
 
 /* ---------- readouts and joint labels ---------- */
 const SIDE = (lv) => (lv.tempo && /_R$/.test(lv.tempo.point) ? 'R' : 'L');
-const HIP_A = ['HIP', 'shoulder', 'hip', 'knee'], KNEE_A = ['KNEE', 'hip', 'knee', 'ankle'], ELB_A = ['ELBOW', 'shoulder', 'elbow', 'wrist'], SHO_A = ['SHOULDER', 'hip', 'shoulder', 'elbow'];
-const ANGLES = { squat: [KNEE_A, HIP_A], hinge: [HIP_A, KNEE_A], hpush: [ELB_A, SHO_A, HIP_A], vpush: [ELB_A, SHO_A], row: [ELB_A, SHO_A, HIP_A], core: [HIP_A, SHO_A, KNEE_A] };
-const NAMES = { squat: [['HIP', 'hip'], ['KNEE', 'knee'], ['ANKLE', 'ankle']], hinge: [['HIP', 'hip'], ['KNEE', 'knee'], ['ANKLE', 'ankle']], hpush: [['SHOULDER', 'shoulder'], ['ELBOW', 'elbow'], ['WRIST', 'wrist']], vpush: [['SHOULDER', 'shoulder'], ['ELBOW', 'elbow'], ['WRIST', 'wrist']], row: [['SHOULDER', 'shoulder'], ['ELBOW', 'elbow'], ['WRIST', 'wrist']], core: [['SHOULDER', 'shoulder'], ['HIP', 'hip'], ['KNEE', 'knee']] };
+const HIP_A = ['HIP', 'shoulder', 'hip', 'knee'], KNEE_A = ['KNEE', 'hip', 'knee', 'ankle'], ANK_A = ['ANKLE', 'knee', 'ankle', 'toe'], ELB_A = ['ELBOW', 'shoulder', 'elbow', 'wrist'], SHO_A = ['SHOULDER', 'hip', 'shoulder', 'elbow'];
+const ANGLES = { squat: [KNEE_A, HIP_A], hinge: [HIP_A, KNEE_A], hamcurl: [KNEE_A, HIP_A], calf: [ANK_A, KNEE_A], hpush: [ELB_A, SHO_A, HIP_A], vpush: [ELB_A, SHO_A], row: [ELB_A, SHO_A, HIP_A], core: [HIP_A, SHO_A, KNEE_A] };
+const NAMES = { squat: [['HIP', 'hip'], ['KNEE', 'knee'], ['ANKLE', 'ankle']], hinge: [['HIP', 'hip'], ['KNEE', 'knee'], ['ANKLE', 'ankle']], hamcurl: [['HIP', 'hip'], ['KNEE', 'knee'], ['ANKLE', 'ankle']], calf: [['KNEE', 'knee'], ['ANKLE', 'ankle'], ['TOE', 'toe']], hpush: [['SHOULDER', 'shoulder'], ['ELBOW', 'elbow'], ['WRIST', 'wrist']], vpush: [['SHOULDER', 'shoulder'], ['ELBOW', 'elbow'], ['WRIST', 'wrist']], row: [['SHOULDER', 'shoulder'], ['ELBOW', 'elbow'], ['WRIST', 'wrist']], core: [['SHOULDER', 'shoulder'], ['HIP', 'hip'], ['KNEE', 'knee']] };
 
 /** Build the title, readout rows and joint labels for the current level (HTML only, no WebGL). */
 function buildChrome() {
@@ -646,6 +700,7 @@ function setToggle(name, on) {
   const b = S.root.querySelector(`[data-fv="${name}"]`); if (b) b.setAttribute('aria-pressed', String(on));
   const T = S.three;
   if (name === 'wire') applyWire();
+  else if (name === 'focus') { applyMuscleFocus(); if (S.wire) applyWire(); }
   else if (name === 'path' && T && T.path) T.path.visible = on;
   else if (name === 'names') { const l = S.root.querySelector('#fv-labels'); if (l) l.hidden = !on; }
 }

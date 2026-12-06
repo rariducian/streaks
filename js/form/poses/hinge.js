@@ -115,4 +115,46 @@ const OLD = {
   }),
 };
 
-export default { 1: OLD[2], 3: OLD[3] };
+const SRC_HT = [
+  'Contreras et al. (2015), Journal of Applied Biomechanics: hip thrust gluteus maximus EMG and hip extension mechanics',
+  'NSCA, Essentials of Strength Training and Conditioning: supine hip thrust technique',
+];
+const HT_ARCH = { wp: 'arch', mistake: 'Your lower back arches and your ribs flare up at the top.', fix: 'Keep your chin slightly tucked and ribs stacked over your pelvis so all motion comes from your hip.', highlight: ['spine', 'chest'] };
+const HT_SHALLOW = { wp: 'shallow', mistake: 'Your hips stop short of full lockout at the top.', fix: 'Drive hard through your planted heel until your torso and working thigh form one flat line, then squeeze for a full pause.', highlight: ['hip_L', 'knee_L'] };
+
+const HT = {
+  0: mk(4, {
+    tempo: { point: 'root', axis: 1, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        'Rest your upper back (just below your shoulder blades) across a sturdy couch edge or bench.',
+        'Plant one foot flat on the floor so your shin is vertical at the top, and tuck the other knee toward your chest.',
+      ],
+      movement: [
+        'Breathe out and drive through your planted heel in 1 second until your hips and torso form a flat tabletop. Pause 1 second and squeeze your glute.',
+        'Breathe in and lower your hips smoothly for 2 seconds under control, keeping your ribs tucked. Finish all reps, then switch legs.',
+      ],
+      mistakes: [HT_ARCH, HT_SHALLOW],
+      stopIf: { sign: 'Pinching in your lower back, hip flexor, or knee.', easier: 'Two-leg glute bridge on the floor.' },
+    },
+    sources: SRC_HT,
+  }),
+  2: mk(5, {
+    tempo: { point: 'root', axis: 1, lower: 2, press: 1 },
+    cues: {
+      setup: [
+        'Rest your upper back across the couch edge and set the kettlebell safely across the crease of your working hip, steadied with both hands.',
+        'Plant your working foot flat so your shin is vertical at the top, and keep your other leg tucked up.',
+      ],
+      movement: [
+        'Breathe out and drive through your heel in 1 second to a flat tabletop. Hold the top glute squeeze for 2 full seconds.',
+        'Breathe in and lower your hips smoothly for 2 seconds with ribs stacked. Finish all reps, then switch legs.',
+      ],
+      mistakes: [HT_ARCH, HT_SHALLOW],
+      stopIf: { sign: 'Lower-back arching or sharp hip/knee pain.', easier: 'Single-leg hip thrust (bodyweight, 1s pause).' },
+    },
+    sources: SRC_HT,
+  }),
+};
+
+export default { 0: HT[0], 1: OLD[2], 2: HT[2], 3: OLD[3] };

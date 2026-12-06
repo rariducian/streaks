@@ -1,7 +1,7 @@
-const CACHE = 'streaks-v45';
+const CACHE = 'streaks-v46';
 const THREE_CACHE = 'streaks-three-0.170.0';           // pinned version, so cache-first is safe
 const THREE_PREFIX = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
-const MOVES = ['hpush', 'vpush', 'squat', 'hinge', 'row', 'core'];   // moves that have pose files (hamcurl and calf have none yet)
+const MOVES = ['hpush', 'vpush', 'squat', 'hinge', 'hamcurl', 'calf', 'row', 'core'];   // all 8 moves have authored 3D pose files
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/data.js', 'js/logic.js', 'js/store.js', 'js/backup.js', 'js/recap.js', 'js/demo.js',

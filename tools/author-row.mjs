@@ -148,10 +148,196 @@ for (const L of Object.values(BARS)) L.wrong = barWrong(L);
 const barProp = { type: 'bar', pos: [0, 0, BAR_Z], h: BAR_Y - 0.016, width: 0.8 };
 const BARC = ['palm_L', 'palm_R'];
 
+/* ================= v2 bodyweight rows (gen keys 7-11) ================= */
+// 7: Towel door row. Feet planted facing door/wall at z = 0.70, hands grip towel at y = 1.06, z = 0.36.
+// s = 0: leaned back, arms straight; s = 1: chest pulled forward toward hands.
+function doorRowFrame(warm, { s, hipSag = 0, shrug = 0 }) {
+  const pose = clonePose(warm);
+  const lean = lerp(-26, -6, s);
+  const rad = (lean * Math.PI) / 180;
+  // pivot roughly around ankle_L/R at z = 0.26, y = 0.07
+  pose.root.pos = [0, 0.07 + 0.89 * Math.cos(rad), 0.26 + 0.89 * Math.sin(rad)];
+  pose.root.rot = [lean, 0, 0];
+  pose.joints.spine = [hipSag, 0, 0];
+  pose.joints.neck = [-0.4 * lean + shrug, 0, 0];
+  pose.joints.head = [-0.2 * lean, 0, 0];
+  const free = [
+    'root.pos.1', 'root.pos.2',
+    both('hip', 0, { min: -25, max: 50 }),
+    both('knee', 0, { min: 0, max: 50 }),
+    both('ankle', 0, { min: -35, max: 40 }),
+    both('shoulder', 0, { min: -20, max: 120 }),
+    both('shoulder', 2, { min: -10, max: 55 }),
+    both('elbow', 0, { min: 2, max: 130 }),
+  ];
+  const T = [
+    { p: 'heel_L', x: 0.09, y: 0, z: 0.21 }, { p: 'heel_R', x: -0.09, y: 0, z: 0.21 },
+    { p: 'toe_L', x: 0.09, y: 0, z: 0.41 }, { p: 'toe_R', x: -0.09, y: 0, z: 0.41 },
+    { p: 'toetip_L', y: 0 }, { p: 'toetip_R', y: 0 },
+    { p: 'palm_L', x: 0.14, y: 1.06, z: 0.38 },
+    { p: 'palm_R', x: -0.14, y: 1.06, z: 0.38 },
+  ];
+  const priors = [
+    { path: 'joints.knee_L.0', value: 8, w: 0.08 },
+    { path: 'joints.hip_L.0', value: hipSag ? -22 : 0, w: 0.12 },
+    { path: 'joints.shoulder_L.2', value: shrug ? 45 : 14, w: 0.05 },
+  ];
+  return solve(pose, { free, targets: T, priors, iters: 180 });
+}
+
+function buildDoorRow() {
+  const segs = [[2.5, 1, 0], [0.5, 0, 0], [1.25, 0, 1], [0.75, 1, 1]];
+  const { total, at } = phaseFn(segs);
+  const G = 20, grid = [];
+  let warm = newPose(), worst = 0;
+  warm.root.pos = [0, 0.90, 0.0]; warm.root.rot = [-22, 0, 0];
+  warm.joints.shoulder_L = [75, 0, 12]; warm.joints.shoulder_R = [75, 0, 12];
+  for (let g = 0; g <= G; g++) {
+    const r = doorRowFrame(warm, { s: g / G });
+    warm = r.pose; worst = Math.max(worst, r.err); grid.push(r.pose);
+  }
+  const poseAt = (s) => {
+    const x = Math.min(G - 1e-9, Math.max(0, s) * G), i = Math.floor(x), f = x - i;
+    const a = grid[i], b = grid[i + 1], p = clonePose(a);
+    for (let k = 0; k < 3; k++) p.root.pos[k] = lerp(a.root.pos[k], b.root.pos[k], f);
+    for (let k = 0; k < 3; k++) p.root.rot[k] = lerp(a.root.rot[k], b.root.rot[k], f);
+    for (const j of Object.keys(a.joints)) p.joints[j] = a.joints[j].map((v, k) => lerp(v, b.joints[j][k], f));
+    return p;
+  };
+  const frames = [], n = Math.round(total / DT);
+  for (let i = 0; i < n; i++) { const t = i * DT; frames.push({ t, pose: poseAt(at(t)) }); }
+  const kfs = frames.map((f) => keyframe(f.t, f.pose)); kfs.push({ ...kfs[0], t: total });
+  const wr = {
+    sag: jp(doorRowFrame(grid[10], { s: 0.5, hipSag: 16 }).pose),
+    shrug: jp(doorRowFrame(grid[G], { s: 1, shrug: 20 }).pose),
+  };
+  if (REPORT) console.log('door-row worst', worst.toFixed(4));
+  return {
+    duration: total,
+    keyT: 0,
+    contacts: ['heel_L', 'heel_R', 'toe_L', 'toe_R', 'palm_L', 'palm_R'],
+    support: { palm_L: 1.06, palm_R: 1.06 },
+    props: [
+      { type: 'wall', pos: [0, 0, 0.72], size: [1.4, 2.1] },
+      { type: 'bar', pos: [0, 0, 0.38], h: 1.06, width: 0.42 },
+    ],
+    keyframes: kfs,
+    wrong: wr,
+  };
+}
+
+// 8-11: Inverted rows under a table edge (bar prop).
+// Lying supine (head toward -z, feet toward +z), gripping bar at y = barY, z = barZ.
+function invRowFrame(warm, { s, mode, barY, barZ, heelY = 0, hipSag = 0, flare = 0 }) {
+  const pose = clonePose(warm);
+  const isBent = mode === 'bent';
+  const chestY = lerp(barY - 0.54, barY - 0.14, s);
+  const rootY = isBent
+    ? lerp(0.32, 0.52, s) - hipSag * 0.14
+    : lerp(heelY + 0.14 + (barY - 0.54 - heelY) * 0.45, heelY + (barY - 0.14 - heelY) * 0.52, s) - hipSag * 0.14;
+  const pitch = isBent
+    ? lerp(-94, -74, s) + hipSag * 12
+    : lerp(mode === 'elev' ? -102 : -84, mode === 'elev' ? -80 : -62, s) + hipSag * 12;
+  const rootZ = isBent ? 0.10 : 0.08;
+  pose.root.pos = [0, rootY, rootZ];
+  pose.root.rot = [pitch, 0, 0];
+  pose.joints.spine = [hipSag * 12, 0, 0];
+  pose.joints.neck = [14, 0, 0];
+  pose.joints.head = [8, 0, 0];
+
+  const free = [
+    'root.pos.1', 'root.pos.2', 'root.rot.0',
+    both('shoulder', 0, { min: -20, max: 140 }),
+    both('shoulder', 1, { min: -40, max: 40 }),
+    both('shoulder', 2, { min: -10, max: 75 }),
+    both('elbow', 0, { min: 2, max: 135 }),
+    both('wrist', 0, { min: -50, max: 50 }),
+    both('hip', 0, { min: -20, max: 110 }),
+    both('knee', 0, { min: 0, max: 120 }),
+    both('ankle', 0, { min: -35, max: 40 }),
+  ];
+
+  const gripX = 0.25;
+  const T = [
+    { p: 'palm_L', x: gripX, y: barY, z: barZ },
+    { p: 'palm_R', x: -gripX, y: barY, z: barZ },
+    { p: 'chest', y: chestY, w: 0.7 },
+  ];
+  if (isBent) {
+    T.push(
+      { p: 'heel_L', x: 0.09, y: 0, z: 0.54 }, { p: 'heel_R', x: -0.09, y: 0, z: 0.54 },
+      { p: 'toe_L', x: 0.09, y: 0, z: 0.74 }, { p: 'toe_R', x: -0.09, y: 0, z: 0.74 },
+      { p: 'toetip_L', y: 0 }, { p: 'toetip_R', y: 0 },
+    );
+  } else {
+    const hz = 0.94;
+    T.push(
+      { p: 'heel_L', x: 0.09, y: heelY, z: hz },
+      { p: 'heel_R', x: -0.09, y: heelY, z: hz },
+    );
+  }
+  const priors = [
+    { path: 'joints.knee_L.0', value: isBent ? 88 : 4, w: 0.2 },
+    { path: 'joints.hip_L.0', value: isBent ? 20 : (hipSag ? 32 : 0), w: 0.15 },
+    { path: 'joints.ankle_L.0', value: isBent ? 0 : 12, w: 0.05 },
+    { path: 'joints.shoulder_L.2', value: flare ? 68 : 16, w: 0.05 },
+  ];
+  return solve(pose, { free, targets: T, priors, iters: 200 });
+}
+
+function buildInvRow(name, { mode, barY, barZ, heelY = 0, segs }) {
+  const { total, at } = phaseFn(segs);
+  const G = 24, grid = [];
+  let warm = newPose(), worst = 0;
+  warm.root.pos = [0, mode === 'elev' ? 0.40 : 0.28, 0.08];
+  warm.root.rot = [mode === 'elev' ? -92 : -80, 0, 0];
+  warm.joints.shoulder_L = [85, 0, 12]; warm.joints.shoulder_R = [85, 0, 12];
+  warm.joints.elbow_L = [15, 0, 0]; warm.joints.elbow_R = [15, 0, 0];
+  if (mode === 'bent') { warm.joints.knee_L = [85, 0, 0]; warm.joints.knee_R = [85, 0, 0]; }
+  for (let g = 0; g <= G; g++) {
+    const r = invRowFrame(warm, { s: g / G, mode, barY, barZ, heelY });
+    warm = r.pose; worst = Math.max(worst, r.err); grid.push(r.pose);
+  }
+  const poseAt = (s) => {
+    const x = Math.min(G - 1e-9, Math.max(0, s) * G), i = Math.floor(x), f = x - i;
+    const a = grid[i], b = grid[i + 1], p = clonePose(a);
+    for (let k = 0; k < 3; k++) p.root.pos[k] = lerp(a.root.pos[k], b.root.pos[k], f);
+    for (let k = 0; k < 3; k++) p.root.rot[k] = lerp(a.root.rot[k], b.root.rot[k], f);
+    for (const j of Object.keys(a.joints)) p.joints[j] = a.joints[j].map((v, k) => lerp(v, b.joints[j][k], f));
+    return p;
+  };
+  const frames = [], n = Math.round(total / DT);
+  for (let i = 0; i < n; i++) { const t = i * DT; frames.push({ t, pose: poseAt(at(t)) }); }
+  const kfs = frames.map((f) => keyframe(f.t, f.pose)); kfs.push({ ...kfs[0], t: total });
+  const wr = {
+    sag: jp(invRowFrame(grid[16], { s: 0.7, mode, barY, barZ, heelY, hipSag: 1 }).pose),
+    flare: jp(invRowFrame(grid[G], { s: 1, mode, barY, barZ, heelY, flare: 1 }).pose),
+  };
+  const contacts = mode === 'bent'
+    ? ['heel_L', 'heel_R', 'toe_L', 'toe_R', 'palm_L', 'palm_R']
+    : ['heel_L', 'heel_R', 'palm_L', 'palm_R'];
+  const support = mode === 'elev'
+    ? { heel_L: heelY, heel_R: heelY, palm_L: barY, palm_R: barY }
+    : { palm_L: barY, palm_R: barY };
+  const props = [{ type: 'bar', pos: [0, 0, barZ], h: barY - 0.016, width: 0.9 }];
+  if (mode === 'elev') props.push({ type: 'chair', pos: [0, 0, 1.02], rotY: 180, seat: heelY });
+  if (REPORT) console.log(name, 'worst', worst.toFixed(4));
+  return { duration: total, keyT: 0, contacts, support, props, keyframes: kfs, wrong: wr };
+}
+
+const V2ROWS = {
+  7: buildDoorRow(),
+  8: buildInvRow('inv-bent', { mode: 'bent', barY: 0.80, barZ: -0.26, segs: [[2, 1, 0], [0.5, 0, 0], [1, 0, 1], [0.5, 1, 1]] }),
+  9: buildInvRow('inv-straight', { mode: 'straight', barY: 0.80, barZ: -0.26, segs: [[2, 1, 0], [0.5, 0, 0], [1, 0, 1], [1, 1, 1]] }),
+  10: buildInvRow('inv-paused', { mode: 'straight', barY: 0.80, barZ: -0.26, segs: [[2, 1, 0], [0.5, 0, 0], [1, 0, 1], [2, 1, 1]] }),
+  11: buildInvRow('inv-elev', { mode: 'elev', barY: 0.92, barZ: -0.26, heelY: 0.42, segs: [[2, 1, 0], [0.5, 0, 0], [1, 0, 1], [1, 1, 1]] }),
+};
+
 /* ================= assemble ================= */
 const out = {};
 for (const i of [0, 1, 2, 3]) out[i] = { duration: ROW[i].duration, keyT: 0, contacts: ROWC, support: { palm_L: SEAT }, props: rowProps(), keyframes: ROW[i].kfs, wrong: wrongRow };
 for (const i of [4, 5, 6]) { const L = BARS[i]; out[i] = { duration: L.total, keyT: 0, contacts: BARC, support: { palm_L: BAR_Y, palm_R: BAR_Y }, props: [barProp], keyframes: L.kfs, wrong: L.wrong }; }
+for (const i of [7, 8, 9, 10, 11]) out[i] = V2ROWS[i];
 writeFileSync(new URL('../js/form/poses/row.gen.js', import.meta.url), `// GENERATED by tools/author-row.mjs. Do not edit by hand; edit the author script and re-run it.\nexport default ${JSON.stringify(out)};\n`);
 
 if (REPORT) {

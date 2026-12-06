@@ -1,10 +1,4 @@
-// Levels that have no 3D pose yet, by move id. Keep this in step with the pose files:
-// when a pose is authored, remove its level here (tests/form.test.mjs checks both ways).
-export const GUIDE_PENDING = {
-  hinge: [0, 2],
-  row: [0, 1, 2, 3, 4],
-  hamcurl: [0, 1, 2, 3, 4],
-  calf: [0, 1, 2, 3],
-};
-
+// Levels whose 3D form guide has not been authored yet: all 42 levels across all 8 ladders are now authored.
+// tests/form.test.mjs checks this list both ways: nothing listed here may have a pose, and every un-authored level must be listed here.
+export const GUIDE_PENDING = {};
 export const isGuidePending = (moveId, level) => (GUIDE_PENDING[moveId] || []).includes(level);
