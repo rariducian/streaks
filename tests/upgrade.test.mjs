@@ -5,6 +5,8 @@ import { importJSON, MAX_IMPORT_BYTES } from '../js/store.js';
 import * as G from '../js/game/engine.js';
 import * as V from '../js/game/view.js';
 import { computeMilestones } from '../js/game/milestones.js';
+import { buildDemoState } from '../js/demo.js';
+import { drawAtmosphere } from '../js/game/scene.js';
 
 test('store: importJSON strips prototype pollution keys and rejects oversized input', () => {
   const raw = JSON.stringify({
@@ -103,4 +105,18 @@ test('milestones: computeMilestones derives progress purely from state', () => {
   assert.ok(m1.find((m) => m.id === 'reps_1k').done);
   assert.ok(m1.find((m) => m.id === 'boss_10').done);
   assert.ok(m1.find((m) => m.id === 'floor_50').done);
+});
+
+test('demo: buildDemoState produces valid populated state with active fast and Tower progress', () => {
+  const s = buildDemoState(new Date('2026-12-06T12:00:00Z'));
+  assert.ok(s.sessions.length >= 18);
+  assert.ok(s.fasts.some((f) => f.end === null && f.water === 4));
+  assert.equal(s.game.floor, 34);
+  assert.equal(s.game.pets.active, 'fox');
+  assert.ok(s.game.keys >= 1);
+  // drawAtmosphere is safe with a minimal fake 2d context across all zones
+  const calls = [];
+  const fakeCtx = { fillStyle: '', fillRect: (...a) => calls.push(a) };
+  for (const fl of [1, 15, 25, 34, 45, 55, 65]) drawAtmosphere(fakeCtx, fl, 12345, false);
+  assert.ok(calls.length > 50);
 });

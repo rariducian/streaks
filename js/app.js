@@ -14,6 +14,7 @@ import { viewTower, mountTower, unmountTower, towerMounted, refreshTowerUi, gear
 import { ensureBounty, bountyStatus, bountyShort, bountyText, claimBounty } from './game/bounty.js';
 import { computeMilestones } from './game/milestones.js';
 import { monthRecap, recapMonths, drawRecap, summaryText, monthName, monthLabel } from './recap.js';
+import { buildDemoState } from './demo.js';
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -134,9 +135,9 @@ function streakCard({ label, st, dates, pct, color, meta, now, attr }) {
     return { l: DOW[i][0], cls: `${on ? 'on' : ''} ${f ? 'fz' : ''} ${r ? 'rs' : ''} ${td ? 'td' : ''}`, say: `${DOW[i]} ${on ? 'done' : f ? 'streak freeze' : r ? (td ? 'planned rest day, today' : 'planned rest day') : td ? 'today, not yet' : d > today ? 'upcoming' : 'missed'}` };
   });
   const state_ = st.doneToday ? 'done' : pct > 0 ? `${Math.round(pct * 100)} per cent` : 'not yet';
-  return `<div class="ringcard" style="--dc:${color}">${st.freezes > 0 ? `<span class="frz" aria-label="${st.freezes} streak freeze${st.freezes === 1 ? '' : 's'}">&#10052;&#xFE0E; ${st.freezes}</span>` : ''}
-    <div class="ringwrap">${ring({ r: 52, stroke: 11, pct, color, size: 120, track: keep ? 'amber' : '', attr, label: `${label} today: ${state_}. Streak ${st.current} day${st.current === 1 ? '' : 's'}.` })}
-    <div class="big"><div class="num">${st.current}</div><div class="unit">day${st.current === 1 ? '' : 's'} streak</div></div></div>
+  return `<div class="ringcard" style="--dc:${color}"><div class="card-eye"><span>${esc(label.toUpperCase())}</span><span>${st.freezes > 0 ? `&#10052;&#xFE0E; ${st.freezes}` : '7D'}</span></div>
+    <div class="ringwrap">${ring({ r: 52, stroke: 9, pct, color, size: 120, track: keep ? 'amber' : '', attr, label: `${label} today: ${state_}. Streak ${st.current} day${st.current === 1 ? '' : 's'}.` })}
+    <div class="big"><div class="num">${st.current}</div><div class="unit">day${st.current === 1 ? '' : 's'}</div></div></div>
     <div class="ringlabel">${label}${st.doneToday ? `<span class="tick">${I.check}</span>` : ''}</div>
     <div class="ringmeta ${keep ? 'keep' : ''}">${keep ? 'Keep your streak' : meta}</div>
     <div class="week" role="img" aria-label="${label} this week: ${days.map((d) => d.say).join(', ')}">${days.map((d) => `<div class="${d.cls}" aria-hidden="true"><i></i>${d.l}</div>`).join('')}</div></div>`;
@@ -189,8 +190,9 @@ function sessionHero(done) {
     ? `<div class="donebar">Done today &#10003;</div>${rewardBar}<div class="sub-actions"><button class="link" data-act="startSession">Train again</button><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`
     : `${rewardBar}<button class="btn block" data-act="startSession">Start</button><div class="sub-actions"><button class="link" data-act="startMin">Minimum day (3 min)</button></div>`;
   return `<div class="section"><h2 class="title">Today's session</h2>
-   <div class="hero"><div class="rowcard"><div class="poster ${esc(plan.dayId)}">${esc((dayShort[plan.dayId] || plan.dayName).toUpperCase())}</div>
-    <div class="rowbody"><div class="meta">Next in rotation</div><div class="rtitle">${esc(plan.dayName)} &middot; EMOM ${plan.minutes}</div>
+   <div class="hero hero-bone"><div class="card-eye bone-eye"><span>NEXT IN ROTATION</span><span>EMOM ${plan.minutes} &middot; ${plan.workSec}S/${60 - plan.workSec}S</span></div>
+    <div class="rowcard"><div class="poster ${esc(plan.dayId)}">${esc((dayShort[plan.dayId] || plan.dayName).toUpperCase())}</div>
+    <div class="rowbody"><div class="rtitle">${esc(plan.dayName)}</div>
     <div class="line">${I.clock}<span>${plan.minutes} min &middot; ${plan.workSec} s work, ${60 - plan.workSec} s rest</span></div>${lines}</div></div>${rest ? `<div class="restnote">${I.moon}<span>Rest day: your streak is safe</span></div>` : ''}${buttons}</div></div>`;
 }
 // 'Vanguard weapon (equipped)' for a set piece record
@@ -235,6 +237,9 @@ function viewToday() {
   if (!run) right += `<div class="section"><h2 class="title"><button class="titlebtn" data-act="tab" data-tab="fast">Fast <span class="chev" aria-hidden="true">&rsaquo;</span></button></h2>
    <button class="fastchip" data-act="tab" data-tab="fast"><div class="poster fast">FAST</div><div><div class="t">Start a fast</div><div class="small muted">Goal ${state.settings.fastGoalHours}h &middot; +${Math.round(focusForFast(state.settings.fastGoalHours, minH) * owl)} Focus</div></div></button></div>`;
   const cards = [];
+  if ((state.sessions || []).length === 0 && (state.fasts || []).length === 0) {
+    cards.push(`<div class="note demo-note"><div class="card-eye"><span>PREVIEW MODE</span><span>28-DAY SAMPLE</span></div><h3>Try with realistic data</h3><p>Load 28 days of training streaks, an active 13h fast, Floor 34 Crypt, gear sets, and pets to explore every screen.</p><div class="row"><button class="btn sm" data-act="loadDemo">Load demo data</button></div></div>`);
+  }
   const g = growthOffer(state, today);
   if (g) cards.push(`<div class="note"><h3>Ready for ${g.minutes}-minute sessions?</h3><p>You trained 5 or more days a week for 4 weeks in a row. You can add another move to each session.</p><div class="row"><button class="btn sm" data-act="growYes">Yes, grow</button><button class="link" data-act="growNo">Not now</button></div></div>`);
   if (barUnlockDue(state)) cards.push(`<div class="note"><h3>Get a pull-up bar</h3><p>You have maxed out the rows you can do with a kettlebell. A pull-up bar unlocks the next levels.</p><div class="row"><button class="btn sm" data-act="gotBar">I have a bar</button></div></div>`);
@@ -289,7 +294,8 @@ function viewFast() {
   const nowFocus = run ? Math.round(focusForFast(hrs, minH) * owl) : 0;
   const chips = pre.map((p) => `<button class="chip ${p.hours != null && p.hours === goal ? 'on' : ''}" data-act="preset" data-h="${p.hours ?? ''}">${esc(p.label)}</button>`).join('');
   const backChips = [['now', 'Now'], ['30m', '30m ago'], ['1h', '1h ago'], ['8pm', 'Last night 8pm']].map(([k, l]) => `<button class="chip sm ${fastBackdate === k ? 'on' : ''}" data-act="fastBackdate" data-bd="${k}">${l}</button>`).join('');
-  let left = `<div class="section"><div class="fastring">${ring({ r: 120, stroke: 16, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? 'var(--green)' : 'var(--purple)', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
+  let left = `<div class="section"><div class="fast-hero hero-bone"><div class="card-eye bone-eye"><span>METABOLIC CLOCK</span><span>${run ? 'LIVE &middot; ' : ''}GOAL ${goal}H</span></div>
+    <div class="fastring">${ring({ r: 120, stroke: 14, pct: run ? hrs / scale : 0, color: hrs >= goal && run ? '#1F7A38' : '#E05A3B', size: 272, label: run ? `Fast progress: ${fmtH(hrs)} of a ${goal} hour goal` : `No fast running. Goal ${goal} hours.`, extra: stageMarks(hrs, scale, goal) })}
     <div class="mid"><div class="elapsed tnum" data-fast-elapsed>${fmtClock(el)}</div><div class="sub" data-fast-sub>${run ? subText(hrs, goal) : `Goal ${goal} hours`}</div></div></div>`;
   if (run) {
     const water = Number.isFinite(run.water) ? run.water : 0;
@@ -309,7 +315,7 @@ function viewFast() {
     ${run && nxt ? `<div class="stage-next tnum" data-stage-next>Next: <b>${esc(nxt.stage.label)}</b> in ${fmtH(nxt.remainH)}</div>` : ''}
     <div class="est">Estimates based on time only &mdash; bodies vary.</div></div>
     ${run ? '' : `<div class="chips">${chips}</div><div class="backdate"><span class="small muted">Start time</span><div class="bd-chips">${backChips}</div></div>`}
-    <div class="actions" style="justify-content:center"><button class="btn" data-act="${run ? 'endFast' : 'startFast'}">${run ? 'End fast' : `Start fast${fastBackdate !== 'now' ? ` (${fastBackdate === '8pm' ? '8pm' : fastBackdate + ' ago'})` : ''}`}</button></div></div>`;
+    <div class="actions" style="justify-content:center"><button class="btn" data-act="${run ? 'endFast' : 'startFast'}">${run ? 'End fast' : `Start fast${fastBackdate !== 'now' ? ` (${fastBackdate === '8pm' ? '8pm' : fastBackdate + ' ago'})` : ''}`}</button></div></div></div>`;
   const last = stats.history[stats.history.length - 1];
   const fsum = last ? `Last fast ${fmtH(last.hours)}. ${Math.min(7, stats.total)}-fast average ${fmtH(stats.avg7Hours)}.` : 'No completed fasts yet.';
   const right = `<div class="section"><h2 class="title">Metabolic timeline</h2>${fastTimelineHtml(hrs, !!run)}</div>
@@ -370,13 +376,16 @@ function heatSvg(dates, color, name) {
   let count = 0;
   let out = ['M', '', 'W', '', 'F', '', ''].map((t, i) => t ? `<text x="0" y="${top + i * (c + gp) + 11}">${t}</text>` : '').join('');
   let lastM = -1;
+  // Lit squircle matrix sweep (cool slate-blue -> warm amber -> coral-rose) inspired by editorial data matrices
+  const sweep = ['#5B8FB9', '#7AA6C2', '#B7B597', '#E8B87D', '#E06B58'];
   weeks.forEach((w, x) => {
     const d0 = parseDate(w[0].date);
     if (d0.getMonth() !== lastM) { lastM = d0.getMonth(); out += `<text x="${left + x * (c + gp)}" y="9">${MON[lastM]}</text>`; }
+    const swCol = sweep[Math.min(sweep.length - 1, Math.floor((x / Math.max(1, weeks.length - 1)) * sweep.length))];
     w.forEach((cell, y) => { if (cell.future) return;
       if (cell.on) count++;
-      const fill = cell.on ? color : cell.frozen ? 'var(--frozen)' : cell.rest ? 'var(--restday)' : 'var(--cell)';
-      out += `<rect x="${left + x * (c + gp)}" y="${top + y * (c + gp)}" width="${c}" height="${c}" rx="4" fill="${fill}"><title>${cell.date}</title></rect>`; });
+      const fill = cell.on ? (name === 'Training' ? swCol : color) : cell.frozen ? 'var(--frozen)' : cell.rest ? 'var(--restday)' : 'var(--cell)';
+      out += `<rect x="${left + x * (c + gp)}" y="${top + y * (c + gp)}" width="${c}" height="${c}" rx="4.5" fill="${fill}"><title>${cell.date}</title></rect>`; });
   });
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} calendar for the last ${weeks.length} weeks: ${plural(count, 'day')} ${name === 'Training' ? 'trained' : 'fasted'}. Streak freeze days are light blue.${name === 'Training' ? ' Planned rest days are sand.' : ''}">${out}</svg>`;
 }
@@ -534,7 +543,7 @@ function viewProgress() {
   return `<div class="bento-2"><div class="bento-main">${recapSection()}${milestonesSection()}</div><div class="bento-side"><div class="section"><h2 class="title">Highlights</h2><div class="feed">${ev.map((e) => { const [c, ic, t] = evLabel(e); return `<div class="ev"><div class="bd ${c}">${ic}</div><div><div>${t}</div><div class="when">${esc(dmy(new Date(e.at)))}</div></div></div>`; }).join('') || '<div class="empty">Your level-ups and personal bests will show here.</div>'}</div></div>
   <div class="section"><h2 class="title">Consistency</h2>
     <div class="heat"><div class="hh"><span>Training</span><span class="muted">Best ${trSt.longest}</span></div><p class="chartsum">${trN} of the last 7 days.</p>${heatSvg(tdates, 'var(--green)', 'Training')}
-    <div class="legend"><span><i style="background:var(--green)"></i>Trained</span><span><i style="background:var(--restday)"></i>Planned rest day</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div>
+    <div class="legend"><span><i style="background:linear-gradient(90deg,#5B8FB9,#E8B87D,#E06B58)"></i>Trained</span><span><i style="background:var(--restday)"></i>Planned rest day</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div>
     <div class="heat"><div class="hh"><span>Fasting</span><span class="muted">Best ${fsSt.longest}</span></div><p class="chartsum">${fsN} of the last 7 days.</p>${heatSvg(fdates, 'var(--purple)', 'Fasting')}
     <div class="legend"><span><i style="background:var(--purple)"></i>Fasted</span><span><i style="background:var(--frozen)"></i>Streak freeze used</span></div></div></div></div></div>`;
 }
@@ -561,6 +570,7 @@ function sheetHtml() {
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
         <button class="btn soft block" data-act="export">Export backup</button>
         <button class="btn soft block" data-act="import">Import backup</button>
+        <button class="btn soft block" data-act="loadDemo">Load 28-day demo data</button>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
         <button class="btn soft block red-text" data-act="reset">Reset all data</button></div>
       ${snaps.length ? `<h4 style="margin:18px 0 6px">Restore from snapshot</h4>${snaps.map((x) => `<button class="field" style="width:100%;text-align:left" data-act="restoreSnap" data-key="${esc(x.key)}"><label>${esc(x.date)}${x.label === 'daily' ? '' : ` &middot; ${esc(x.label)}`}</label><span class="muted">${esc(fmtSize(x.size || 0))}</span></button>`).join('')}` : ''}
@@ -918,6 +928,11 @@ const act = {
   gotBar: () => commit(setPullupBar(state, true)),
   export: () => doExport(),
   import: () => $('#importFile').click(),
+  loadDemo: async () => {
+    const hasData = (state.sessions || []).length > 0 || (state.fasts || []).length > 0;
+    if (hasData && !(await ask({ title: 'Load 28-day demo data?', message: 'This replaces your current local data with sample streaks, an active fast, and Tower Floor 34. Export a backup first if needed.', confirmLabel: 'Load demo', destructive: true }))) return;
+    sheet = null; commit(buildDemoState(new Date())); toast('28-day demo loaded.');
+  },
   reset: async () => {
     if (!(await ask({ title: 'Reset all data?', message: 'This deletes all sessions, fasts and progress.', confirmLabel: 'Continue', destructive: true }))) return;
     if (await ask({ title: 'Really reset everything?', message: 'This cannot be undone.', confirmLabel: 'Reset everything', destructive: true })) { sheet = null; commit(defaultState(new Date())); toast('All data reset.'); }

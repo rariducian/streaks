@@ -252,3 +252,70 @@ export function sceneFor(floor) {
   cache.set(floor, s); if (cache.size > 4) cache.delete(cache.keys().next().value);
   return s;
 }
+
+// Living pond-water-inspired pixel atmosphere per zone (rain streaks + concentric puddle ripples, embers, arcane motes, snow, sunbeams).
+// Drawn at art resolution; skipped under prefers-reduced-motion.
+function ripple(x, cx, cy, rx, ry, col) {
+  x.fillStyle = col;
+  const steps = Math.max(8, Math.round(rx * 5));
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    x.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1);
+  }
+}
+export function drawAtmosphere(x, floor, now, rm = false) {
+  if (rm) return;
+  const z = zoneOf(floor).id, t = now / 1000, W = AW + 2 * PAD;
+  if (z === 'cellar' || z === 'barracks') {
+    // Soft diagonal rain streaks
+    x.fillStyle = 'rgba(200,230,240,0.22)';
+    for (let i = 0; i < 14; i++) {
+      const sp = 42 + (i % 4) * 10;
+      const ry = ((t * sp + hash(i, 3) * AH) % (AH + 16)) - 8;
+      const rx = ((hash(i, 7) * W - ry * 0.28) % W + W) % W;
+      x.fillRect(Math.round(rx), Math.round(ry), 1, 3);
+      x.fillRect(Math.round(rx - 1), Math.round(ry + 3), 1, 2);
+    }
+    // Expanding concentric water ripples on the stone floor
+    const spots = [[PAD + 56, 78], [PAD + 114, 86], [PAD + 84, 94]];
+    spots.forEach(([sx, sy], i) => {
+      const ph = (t * 0.65 + i * 0.37) % 1;
+      const a = (1 - ph) * 0.48;
+      if (a > 0.04) ripple(x, sx, sy, 2 + ph * 8, 1 + ph * 3, `rgba(234,247,250,${a.toFixed(2)})`);
+    });
+  } else if (z === 'library' || z === 'crypt') {
+    const col = z === 'crypt' ? '140,240,165' : '242,201,125';
+    for (let i = 0; i < 12; i++) {
+      const ph = (t * (0.14 + (i % 3) * 0.04) + hash(i, 11)) % 1;
+      const mx = Math.round(PAD + 14 + hash(i, 19) * (AW - 28) + Math.sin(t * 1.4 + i) * 3);
+      const my = Math.round(AH - 12 - ph * (AH - 24));
+      const a = Math.sin(ph * Math.PI) * 0.65;
+      x.fillStyle = `rgba(${col},${a.toFixed(2)})`;
+      x.fillRect(mx, my, 1, 1);
+    }
+  } else if (z === 'forge') {
+    for (let i = 0; i < 16; i++) {
+      const ph = (t * (0.32 + (i % 4) * 0.08) + hash(i, 23)) % 1;
+      const ex = Math.round(PAD + 20 + hash(i, 29) * (AW - 40) + Math.sin(t * 3 + i * 1.7) * 4);
+      const ey = Math.round(AH - 8 - ph * (AH - 16));
+      const a = (1 - ph) * 0.85;
+      x.fillStyle = i % 3 === 0 ? `rgba(242,201,125,${a.toFixed(2)})` : `rgba(255,110,74,${a.toFixed(2)})`;
+      x.fillRect(ex, ey, 1, 1);
+    }
+  } else if (z === 'frost') {
+    for (let i = 0; i < 18; i++) {
+      const sy = ((t * (14 + (i % 3) * 5) + hash(i, 31) * AH) % AH);
+      const sx = ((hash(i, 37) * W + Math.sin(t * 1.2 + i) * 5 - sy * 0.15) % W + W) % W;
+      x.fillStyle = i % 2 ? 'rgba(234,247,250,0.62)' : 'rgba(180,220,255,0.45)';
+      x.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+    }
+  } else if (z === 'spire') {
+    // Soft drifting sunlit motes
+    for (let i = 0; i < 10; i++) {
+      const sx = ((t * (6 + (i % 3) * 2) + hash(i, 41) * W) % W);
+      const sy = Math.round(12 + hash(i, 43) * (AH - 24) + Math.sin(t + i) * 2);
+      x.fillStyle = 'rgba(255,248,215,0.45)';
+      x.fillRect(Math.round(sx), sy, 2, 1);
+    }
+  }
+}

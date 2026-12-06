@@ -3,7 +3,7 @@ import { CONFIG, SLOTS, SLOT_STAT, TALENTS, SET_IDS, ensureGame, heroStats, figh
 import { getSprite, getHero, getPet, petIcon, iconInfo, PAL, hexA, SET_COLOR } from './sprites.js';
 import { ensureBounty, bountyStatus, bountyText } from './bounty.js';
 import { todayStr, restedPending, runningFast } from '../logic.js';
-import { AW, PAD, AH, HERO, FOE, mk, sceneFor, zoneOf, enemyKind, enemyName, isElite, traitLine, glow, hash } from './scene.js';
+import { AW, PAD, AH, HERO, FOE, mk, sceneFor, zoneOf, enemyKind, enemyName, isElite, traitLine, glow, hash, drawAtmosphere } from './scene.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmt = (n) => { n = Math.round(n); if (n < 10000) return String(n); const u = ['k', 'M', 'B', 'T', 'Q']; let i = -1; let v = n; while (v >= 1000 && i < 4) { v /= 1000; i++; } return (v < 100 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)) + u[i]; };
@@ -566,7 +566,7 @@ function paint(m, now, dt = 0) {
   const fx = !m.rm, p = g.prog, win = f.win;
   a.imageSmoothingEnabled = false;
   a.drawImage(m.scene.canvas, 0, 0);
-  if (fx) flicker(m, now);
+  if (fx) { flicker(m, now); drawAtmosphere(a, g.floor, now, m.rm); }
   const dying = win && p >= f.t, alive = win ? p < f.t + 0.5 : true;
   const spawn = Math.min(1, (now - m.spawnT) / 350), eA = fx ? (dying ? Math.max(0, 1 - (p - f.t) / 0.5) : 1) * spawn : (dying ? 0 : 1);
   const door = atDoor(g), down = !!m.down, walking = win && dying && fx;

@@ -1,25 +1,29 @@
 :root{
-  --bg:#f8f9fb; --card:#ffffff; --text:#111318; --muted:#636770; --line:#e9ecf0; --border:rgba(17,19,24,.07);
-  --surface:#ffffff; --pill-shadow:0 8px 24px rgba(17,19,24,.10),0 0 0 1px rgba(17,19,24,.06),inset 0 1px 0 rgba(255,255,255,.7);
-  --card-shadow:0 1px 2px rgba(17,19,24,.03),0 0 0 1px var(--border);
-  --inner:#eceff3; --btn:#111318; --btn-text:#ffffff; --cell:#eceff3; --track:#e4e7ec;
-  --green:#2EAA4F; --purple:#7C4DFF; --orange:#E08A00; --frozen:#9ED0FF; --amber:#FF9F0A; --restday:#E9C46A;
+  --bg:#E6E6DF; --card:#F4F4EE; --text:#111214; --muted:#5E6168; --line:#DCDCD4; --border:rgba(17,18,20,.10);
+  --surface:#F4F4EE; --pill-shadow:0 8px 24px rgba(17,18,20,.10),0 0 0 1px rgba(17,18,20,.08),inset 0 1px 0 rgba(255,255,255,.75);
+  --card-shadow:0 0 0 1px var(--border);
+  --inner:#E4E4DC; --btn:#141517; --btn-text:#F5F5F0; --cell:#DFDFD7; --track:#D8D8D0;
+  --bone:#EAEAE4; --bone-ink:#111214; --bone-muted:#575A60; --bone-line:rgba(17,18,20,.11);
+  --green:#2A9D54; --purple:#5B8FB9; --orange:#E05A3B; --frozen:#8CC4F5; --amber:#E8B87D; --restday:#D6B76C;
   /* text-safe variants (>=4.5:1 on their backgrounds); bright tokens above are for fills only */
-  --green-text:#1F7A38; --purple-text:#6236D6; --orange-text:#A35F00; --red-text:#D70015; --blue-text:#0A5FB8;
-  --pill-o:#FFF3E0; --pill-g:#E8F7EC; --pill-p:#F1EBFF; --pill-b:#E6F1FF; --rest:#E8F1FB; --work:#C2410C;
-  --tab-bg:rgba(255,255,255,.84); --overlay:rgba(11,12,15,.42);
-  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+  --green-text:#1B6E3A; --purple-text:#2A628F; --orange-text:#B83B1F; --red-text:#C9242B; --blue-text:#165EB8;
+  --pill-o:#F9E5DE; --pill-g:#DFEFE4; --pill-p:#DFEAF3; --pill-b:#DCE9F9; --rest:#E4ECF6; --work:#B83B1F;
+  --tab-bg:rgba(244,244,238,.86); --overlay:rgba(11,12,14,.52);
+  --font:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#0b0c0f; --card:#15171c; --text:#f3f4f6; --muted:#9a9fa8; --line:#23262e; --border:rgba(255,255,255,.07);
-    --surface:#1a1d24; --pill-shadow:0 10px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.08);
-    --card-shadow:0 2px 10px rgba(0,0,0,.22),0 0 0 1px var(--border);
-    --inner:#262a34; --btn:#f3f4f6; --btn-text:#0b0c0f; --cell:#20232b; --track:#272b35;
-    --tab-bg:rgba(21,23,28,.82); --overlay:rgba(0,0,0,.65);
-    --green-text:#32D74B; --purple-text:#B69CFF; --orange-text:#FFB340; --red-text:#FF6B62; --blue-text:#64B5FF;
-    --restday:#8A6D1F;
-    --pill-o:#3d2a08; --pill-g:#0f3018; --pill-p:#2b2150; --pill-b:#102f4d; --rest:#0b1b2c; --work:#9A3412;
+    --bg:#0B0C0E; --card:#111317; --text:#F5F5F4; --muted:#8A8F99; --line:#1E2127; --border:rgba(255,255,255,.08);
+    --surface:#14161B; --pill-shadow:0 12px 32px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.11),inset 0 1px 0 rgba(255,255,255,.08);
+    --card-shadow:0 0 0 1px var(--border);
+    --inner:#1C1F26; --btn:#F5F5F4; --btn-text:#0B0C0E; --cell:#181B21; --track:#20242C;
+    --bone:#EAEAE4; --bone-ink:#111214; --bone-muted:#55585E; --bone-line:rgba(17,18,20,.12);
+    --tab-bg:rgba(17,19,23,.82); --overlay:rgba(0,0,0,.72);
+    --green-text:#4AD47A; --purple-text:#8AC2EB; --orange-text:#FF8466; --red-text:#FF6B62; --blue-text:#6BB2FF;
+    --restday:#9C7E32;
+    --pill-o:#2F1B15; --pill-g:#10291A; --pill-p:#152533; --pill-b:#12243A; --rest:#0D1A2B; --work:#A33118;
   }
 }
 /* Dynamic Type: 16px fallback first; Apple browsers then take the user's text size. 1rem = 17px body. */
@@ -673,3 +677,59 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   .bento-2,.tw-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:24px;align-items:start}
   .bento-main>.section:first-child,.bento-side>.section:first-child,.tw-col-main>.section:first-child,.tw-col-side>.section:first-child{margin-top:8px}
 }
+
+/* ---------- Inspora editorial overhaul (data-security-ui + pond-water-effects) ---------- */
+.wordmark{font-family:var(--serif);font-size:1.95rem;font-weight:400;letter-spacing:-.02em;line-height:1}
+h2.title{font-family:var(--serif);font-size:1.62rem;font-weight:400;letter-spacing:-.02em;line-height:1.1}
+.big .num{font-family:var(--serif);font-size:2.55rem;font-weight:400;letter-spacing:-.03em}
+.mid .elapsed{font-family:var(--serif);font-size:clamp(1.75rem,7.5vw,2.35rem);font-weight:400;letter-spacing:-.02em}
+.kicker,.tw-tele-k,.tw-lk,.cl{font-family:var(--mono);font-size:0.64rem;letter-spacing:.09em;text-transform:uppercase}
+
+/* Edge-pinned micro-eyebrow header (VAULTLINE · V4.2 rhythm) */
+.card-eye{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.625rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.card-eye.bone-eye{border-bottom-color:var(--bone-line);color:var(--bone-muted)}
+.card-eye.bone-eye span:first-child{color:#C94224;font-weight:700}
+
+/* Bone-white focal Hero Card with curved cobalt-to-vermilion ambient horizon glow */
+.hero-bone{position:relative;overflow:hidden;background:var(--bone);color:var(--bone-ink);border-radius:18px;padding:18px 18px 20px;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 18px 40px -20px rgba(0,0,0,.55)}
+.hero-bone::after{content:"";position:absolute;left:-18%;right:-18%;bottom:-44%;height:68%;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 65% 58% at 24% 85%,rgba(27,123,255,.46),transparent 68%),
+             radial-gradient(ellipse 68% 62% at 76% 90%,rgba(242,84,48,.52),transparent 70%),
+             radial-gradient(ellipse 50% 42% at 50% 96%,rgba(255,255,255,.72),transparent 65%);
+  filter:blur(20px)}
+.hero-bone>*{position:relative;z-index:1}
+.hero-bone .rtitle{font-family:var(--serif);font-size:2.05rem;font-weight:400;letter-spacing:-.025em;line-height:1.05;color:var(--bone-ink);margin:0 0 6px}
+.hero-bone .line,.hero-bone .muted,.hero-bone .sub,.hero-bone .sd,.hero-bone .est,.hero-bone .cs{color:var(--bone-muted)}
+.hero-bone .sl{font-family:var(--serif);font-size:1.55rem;font-weight:400;color:var(--bone-ink)}
+.hero-bone .btn{background:#141517;color:#F5F5F0}
+.hero-bone .link{color:#141517}
+.hero-bone .rewchip{background:rgba(20,21,23,.08);color:var(--bone-ink);font-family:var(--mono);font-size:0.68rem}
+.hero-bone .rewchip.rested{background:rgba(224,90,59,.16);color:#B83B1F}
+.hero-bone .track{stroke:rgba(17,18,20,.14)}
+.hero-bone .fastring text{fill:var(--bone-muted);font-family:var(--mono)}
+.hero-bone .cell{background:rgba(255,255,255,.68);color:var(--bone-ink);box-shadow:0 0 0 1px rgba(17,18,20,.09)}
+.hero-bone .chip{background:rgba(20,21,23,.07);color:var(--bone-ink)}
+.hero-bone .chip.on{background:#141517;color:#F5F5F0}
+.hero-bone .water-pill{background:rgba(255,255,255,.76);color:var(--bone-ink);box-shadow:0 0 0 1px rgba(17,18,20,.1)}
+.hero-bone .water-pill .wbtn{background:rgba(17,18,20,.08);color:var(--bone-ink)}
+.hero-bone .fast-syn-pill{background:rgba(20,21,23,.08);color:var(--bone-ink);font-family:var(--mono);font-size:0.7rem}
+.hero-bone .stage-next{color:#C94224;font-weight:600}
+.hero-bone .donebar{background:rgba(27,110,58,.14);color:#1B6E3A}
+.hero-bone .poster{border-radius:12px;box-shadow:0 8px 18px -6px rgba(17,18,20,.28)}
+.hero-bone .poster.upper,.hero-bone .poster.push{background:linear-gradient(145deg,#E05A3B,#141517)}
+.hero-bone .poster.legs{background:linear-gradient(145deg,#2E6F78,#141517)}
+.hero-bone .poster.full,.hero-bone .poster.pull{background:linear-gradient(145deg,#1B7BFF,#141517)}
+
+/* Crisp hairline editorial geometry across obsidian cards */
+.ringcard,.note,.fastchip,.tw-card,.tw-cur,.heat,.recap,.reps,.tcard,.stat,.chart,.ftimeline,.ms-card,.tw-tele{border-radius:16px}
+.ringcard{padding:12px 12px 14px}
+.ringcard .card-eye{margin-bottom:8px;padding-bottom:6px}
+.demo-note{border:1px solid color-mix(in srgb,var(--orange) 42%,transparent)}
+.demo-note .card-eye{margin-bottom:10px}
+
+/* Pond-water-effects translucent dark glass pills over the Tower pixel diorama */
+.tw-battle{border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 16px 36px -18px rgba(0,0,0,.7)}
+.tw-badge{background:rgba(14,16,20,.64);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);font-family:var(--mono);font-size:0.68rem;letter-spacing:.03em;padding:5px 11px}
+.tw-loot,.tw-lose{background:rgba(14,16,20,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16)}
+.tw-tele{font-family:var(--mono);font-size:0.72rem}
+.tw-tele-hint{font-family:var(--font)}
