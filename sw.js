@@ -1,4 +1,4 @@
-const CACHE = 'streaks-v47';
+const CACHE = 'streaks-v48';
 const THREE_CACHE = 'streaks-three-0.170.0';           // pinned version, so cache-first is safe
 const THREE_PREFIX = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 const MOVES = ['hpush', 'vpush', 'squat', 'hinge', 'hamcurl', 'calf', 'row', 'core'];   // all 8 moves have authored 3D pose files
@@ -6,7 +6,7 @@ const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/data.js', 'js/logic.js', 'js/store.js', 'js/backup.js', 'js/recap.js', 'js/demo.js',
   'js/game/engine.js', 'js/game/sprites.js', 'js/game/scene.js', 'js/game/view.js', 'js/game/bounty.js', 'js/game/milestones.js',
-  'js/form/viewer.js', 'js/form/skeleton.js', 'js/form/cues-common.js', 'js/form/pending.js', 'js/form/media.js',
+  'js/form/viewer.js', 'js/form/skeleton.js', 'js/form/cues-common.js', 'js/form/pending.js', 'js/form/media.js', 'js/form/checker-engine.js', 'js/form/checker-ui.js',
   ...MOVES.flatMap((m) => [`js/form/poses/${m}.js`, `js/form/poses/${m}.gen.js`]),   // not-yet-authored moves 404 and are skipped
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
