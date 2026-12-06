@@ -56,7 +56,7 @@ export function defaultState(now = new Date()) {
   return {
     version: 2,
     settings: {
-      fastMinHours: 12, fastGoalHours: 16, sessionMinutes: 10, workSec: DEFAULT_WORK_SEC, soundOn: true,
+      fastMinHours: 12, fastGoalHours: 16, sessionMinutes: 10, workSec: DEFAULT_WORK_SEC, soundOn: true, voiceOn: true,
       pullupBar: false, growthDismissedAt: null, lastBackupAt: null, createdAt: now.toISOString(),
       restDays: [], restHistory: [],
     },
