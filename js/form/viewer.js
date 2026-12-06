@@ -261,8 +261,9 @@ async function startScene() {
   try {
     const THREE = await import('three');
     const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     if (S !== s || s.closed) return;
-    initScene(s, THREE, OrbitControls);
+    initScene(s, THREE, OrbitControls, GLTFLoader);
   } catch (e) {
     console.error("form viewer:", e);
     const m = s.root && s.root.querySelector('#fv-msg');
@@ -484,8 +485,101 @@ function buildMannequin(THREE, G, bodyMat, shoeMat, shortsMat, shadows) {
   return { group, tagged, update(F) { for (const u of parts) u(F); } };
 }
 
+/* ---------- rigged high-poly athletic GLB retargeting (Mixamo -> fkFull) ---------- */
+const MIXAMO_MAP = [
+  ['mixamorigHips', 'root', 0],
+  ['mixamorigSpine', 'spine', 0],
+  ['mixamorigSpine2', 'chest', 0],
+  ['mixamorigNeck', 'neck', 0],
+  ['mixamorigHead', 'head', 0],
+  ['mixamorigLeftArm', 'shoulder_L', -1],
+  ['mixamorigLeftForeArm', 'elbow_L', -1],
+  ['mixamorigLeftHand', 'wrist_L', -1],
+  ['mixamorigRightArm', 'shoulder_R', 1],
+  ['mixamorigRightForeArm', 'elbow_R', 1],
+  ['mixamorigRightHand', 'wrist_R', 1],
+  ['mixamorigLeftUpLeg', 'hip_L', 0],
+  ['mixamorigLeftLeg', 'knee_L', 0],
+  ['mixamorigLeftFoot', 'ankle_L', 0],
+  ['mixamorigLeftToeBase', 'toe_L', 0],
+  ['mixamorigRightUpLeg', 'hip_R', 0],
+  ['mixamorigRightLeg', 'knee_R', 0],
+  ['mixamorigRightFoot', 'ankle_R', 0],
+  ['mixamorigRightToeBase', 'toe_R', 0],
+];
+
+function setupRiggedAthlete(THREE, gltf, bodyMat, jointMat) {
+  const root = gltf.scene;
+  const bones = {};
+  root.traverse((o) => {
+    if (o.isBone) bones[o.name.replace(/:/g, '')] = o;
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      const isJoint = /joint/i.test((o.material && o.material.name) || o.name);
+      o.material = isJoint ? jointMat : bodyMat;
+    }
+  });
+  root.updateMatrixWorld(true);
+  // Scale model so its Hips height matches STAND_Y (0.96 m) with feet on y = 0
+  const hips = bones.mixamorigHips, lFoot = bones.mixamorigLeftFoot;
+  if (!hips) return null;
+  const hipsW = new THREE.Vector3(), footW = new THREE.Vector3();
+  hips.getWorldPosition(hipsW);
+  if (lFoot) lFoot.getWorldPosition(footW);
+  const modelLeg = Math.max(0.5, hipsW.y - footW.y + 0.07);
+  const scale = 0.96 / modelLeg;
+  root.scale.setScalar(scale);
+  root.updateMatrixWorld(true);
+
+  const qL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
+  const qR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  const qId = new THREE.Quaternion();
+  const entries = [];
+  for (const [bName, joint, armSign] of MIXAMO_MAP) {
+    const b = bones[bName];
+    if (!b) continue;
+    const bindWorld = new THREE.Quaternion();
+    b.getWorldQuaternion(bindWorld);
+    const t2s = armSign < 0 ? qL : armSign > 0 ? qR : qId;
+    const restWorld = t2s.clone().multiply(bindWorld);
+    entries.push({ b, joint, restWorld });
+  }
+  const group = new THREE.Group();
+  group.position.y = FIG_LIFT;
+  group.add(root);
+
+  const qFk = new THREE.Quaternion(), qTarget = new THREE.Quaternion(), qParent = new THREE.Quaternion();
+  const pTarget = new THREE.Vector3();
+  return {
+    group,
+    update(F) {
+      // Place Hips directly at F.pos.root in local space of hips.parent
+      pTarget.set(F.pos.root[0], F.pos.root[1], F.pos.root[2]);
+      if (hips.parent) {
+        hips.parent.updateMatrixWorld(true);
+        hips.parent.worldToLocal(pTarget);
+      }
+      hips.position.copy(pTarget);
+      for (const { b, joint, restWorld } of entries) {
+        const fq = F.quat[joint];
+        if (!fq) continue;
+        qFk.set(fq[0], fq[1], fq[2], fq[3]);
+        qTarget.copy(qFk).multiply(restWorld);
+        if (b.parent) {
+          b.parent.updateMatrixWorld(false);
+          b.parent.getWorldQuaternion(qParent);
+          b.quaternion.copy(qParent).invert().multiply(qTarget);
+        } else {
+          b.quaternion.copy(qTarget);
+        }
+        b.updateMatrixWorld(false);
+      }
+    },
+  };
+}
+
 /* ---------- scene ---------- */
-function initScene(s, THREE, OrbitControls) {
+function initScene(s, THREE, OrbitControls, GLTFLoader) {
   const canvas = s.root.querySelector('canvas'), stage = s.root.querySelector('.fv-stage');
   const dark = matchMedia('(prefers-color-scheme: dark)').matches, phone = matchMedia('(pointer: coarse)').matches;
   const css = getComputedStyle(stage), cv = (n, d) => css.getPropertyValue(n).trim() || d;
@@ -518,7 +612,23 @@ function initScene(s, THREE, OrbitControls) {
   const hlMat = std({ color: 0xd93829, transparent: true, opacity: 0.92, depthTest: false }); hlMat.userData.noWire = true;
   const G = makeManGeoms(THREE);
   const fig = buildMannequin(THREE, G, wood, shoeMat, shortsMat, true); scene.add(fig.group);
+  const propGroup = new THREE.Group(); propGroup.position.y = FIG_LIFT; scene.add(propGroup);
   const ghost = buildMannequin(THREE, G, ghostMat, ghostMat, ghostMat, false); ghost.group.visible = false; scene.add(ghost.group);
+  // Load real high-poly rigged athletic human (Mixamo Xbot) asynchronously; replaces procedural figure once ready
+  const glbBody = std({ color: 0xe6e1d8, roughness: 0.62, metalness: 0.04 });
+  const glbJoint = std({ color: 0x3b3b38, roughness: 0.72, metalness: 0.08 });
+  if (GLTFLoader) {
+    new GLTFLoader().load('assets/form/athlete.glb', (gltf) => {
+      if (S !== s || s.closed || !s.three) return;
+      const rig = setupRiggedAthlete(THREE, gltf, glbBody, glbJoint);
+      if (!rig) return;
+      T.rig = rig;
+      T.scene.add(rig.group);
+      T.fig.group.visible = false;
+      if (s.wire) applyWire();
+      drawFrame();
+    }, undefined, () => { /* keep procedural fallback */ });
+  }
   const hl = { group: new THREE.Group(), balls: [] }; hl.group.visible = false; hl.group.renderOrder = 10; scene.add(hl.group);
   const hlGeo = new THREE.SphereGeometry(0.075, 16, 12);
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(hlGeo, hlMat); m.renderOrder = 10; hl.group.add(m); hl.balls.push(m); }
@@ -532,7 +642,7 @@ function initScene(s, THREE, OrbitControls) {
   };
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.09; controls.rotateSpeed = 0.9; controls.zoomSpeed = 0.9;
-  Object.assign(T, { topM, controls, fig, ghost, hl, floor, sun, hlGeo, pm, wood, focusWood, path: null });
+  Object.assign(T, { topM, controls, fig, propGroup, ghost, hl, floor, sun, hlGeo, pm, wood, focusWood, path: null });
   Object.assign(s, { three: T, propObjs: [], ready: true, tween: null });
   controls.addEventListener('start', () => { s.tween = null; s.root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
   // double tap / double click resets the view
@@ -669,13 +779,16 @@ function rebuildLevelScene() {
   for (const o of s.propObjs) { o.obj.parent && o.obj.parent.remove(o.obj); disposeObj(o.obj); }
   s.propObjs = []; clearPath(T);
   const lv = curLevel(), msg = s.root.querySelector('#fv-msg');
-  T.fig.group.visible = !!lv && !lv.textOnly; clearWrong();
+  const showFig = !!lv && !lv.textOnly;
+  T.fig.group.visible = showFig && !T.rig;
+  if (T.rig) T.rig.group.visible = showFig;
+  clearWrong();
   if (!lv) { msg.hidden = false; msg.textContent = '3D guide coming soon for this level.'; return; }
   if (lv.textOnly) { msg.hidden = false; msg.textContent = 'No 3D view for this level yet. Follow the steps below carefully, and ask someone to spot you.'; return; }
   msg.hidden = true;
   for (const p of lv.props || []) {
     const obj = makeProp(T.THREE, p, T.pm);
-    if (p.attach) T.fig.group.add(obj); else { obj.position.set(p.pos[0], p.pos[1], p.pos[2]); obj.rotation.y = ((p.rotY || 0) * Math.PI) / 180; T.scene.add(obj); }
+    if (p.attach) T.propGroup.add(obj); else { obj.position.set(p.pos[0], p.pos[1], p.pos[2]); obj.rotation.y = ((p.rotY || 0) * Math.PI) / 180; T.scene.add(obj); }
     s.propObjs.push({ obj, p });
   }
   // bounds over the whole loop
@@ -845,7 +958,8 @@ function drawFrame() {
   let F = null;
   if (lv) {
     F = fkFull(samplePose(lv, s.t));
-    T.fig.update(F);
+    if (T.rig) T.rig.update(F);
+    else T.fig.update(F);
     for (const { obj, p } of s.propObjs) if (p.show) obj.visible = s.t >= p.show[0] && s.t < p.show[1]; // optional time window (e.g. the carry's bell changes hands)
     for (const { obj, p } of s.propObjs) if (p.attach) { const o = qrot(F.quat[p.attach], p.offset), j = F.pos[p.attach]; obj.position.set(j[0] + o[0], j[1] + o[1], j[2] + o[2]); obj.quaternion.set(...(p.flipX ? qmul(F.quat[p.attach], [1, 0, 0, 0]) : F.quat[p.attach])); }
     let hlF = F;
